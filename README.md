@@ -20,7 +20,7 @@ api-gateway :8083   (enige ingang: controleert het token; later ook rate limitin
     |
     |-- /auth/**,
     |   /players/me   --> auth-service    :8081 --> MySQL  (accounts, tokens, profiel)
-    |-- /map/**       --> map-service            --> MySQL  (straten, gemeenten)      [plakje 3]
+    |-- /map/**       --> map-service     :8082 --> MySQL  (straten, gemeenten) <-- Overpass (eenmalig)
     |-- /walks/**     --> walk-service           --> MongoDB (GPS-sporen)             [plakje 4]
     |-- /rankings/**  --> score-service          --> MySQL + Redis (punten, rankings) [plakje 4-5]
     |-- /weather/**   --> weather-service        --> Redis (cache)                    [plakje 5]
@@ -33,7 +33,7 @@ api-gateway :8083   (enige ingang: controleert het token; later ook rate limitin
 |---------|-------|----------|------|--------|
 | api-gateway | 8083 | – | Enige ingang, controleert tokens, routes naar de services | draait |
 | auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth), eigen profiel | draait |
-| map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel | gepland |
+| map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel | draait |
 | walk-service | 8084 | MongoDB | GPS-sporen van wandelingen | gepland |
 | score-service | 8085 | MySQL + Redis | Punten, eigenaar per straat, rankings | gepland |
 | weather-service | 8086 | Redis | Weerbonus (LibreWXR, MET Norway + reserves) | gepland |
@@ -51,6 +51,8 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | GET | `/players/me` | ja | Eigen profiel |
 | PUT | `/players/me` | ja | Spelersnaam of kleur aanpassen |
 | DELETE | `/players/me` | ja | Eigen account verwijderen |
+| GET | `/map/municipalities` | ja | Ingeladen gemeenten met hun deelgemeenten en middelpunt |
+| GET | `/map/streets?bbox=minLon,minLat,maxLon,maxLat` | ja | Straten in een gebied (hoogstens ±7 x 7 km) |
 
 ### Hoe inloggen werkt
 
@@ -62,10 +64,25 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 4. De services vertrouwen `X-Player-Id`. Een header die van buiten komt, gooit de gateway weg.
    De services zelf zijn daarom enkel via de gateway bereikbaar.
 
+### Hoe de kaart werkt
+
+1. Bij haar eerste start vraagt de map-service per gemeente één keer alles op bij **Overpass**
+   (de zoekdienst van OpenStreetMap): de gemeentegrens, de deelgemeenten en alle wegen met een
+   naam. Ze probeert drie servers na elkaar en controleert elk antwoord. Lukt het niet, dan volgt
+   elke 10 minuten een nieuwe poging; wat al ingeladen is, blijft staan.
+2. Stukken weg met dezelfde naam binnen één deelgemeente worden **één straat**, met een vaste
+   sleutel (`balen-olmen-kerkstraat`), haar lengte en de rechthoek eromheen.
+3. De app vraagt de straten op per vak van ongeveer 1 km (`bbox`). De map-service zoekt met een
+   gewone vergelijking op de rechthoeken; er zijn geen speciale geo-functies nodig.
+4. `ownerName` en `ownerColor` zijn nog leeg: eigenaars komen in plakje 4 (score-service).
+
+Kaartgegevens © OpenStreetMap-bijdragers (ODbL).
+
 ```bash
 curl -X POST http://localhost:8083/auth/register -H "Content-Type: application/json" \
   -d '{"playerName":"StapGraaf42","email":"stap@example.com","password":"wandelen123","isThirteenOrOlder":true}'
 curl http://localhost:8083/players/me -H "Authorization: Bearer <token>"
+curl "http://localhost:8083/map/streets?bbox=5.16,51.16,5.18,51.17" -H "Authorization: Bearer <token>"
 ```
 
 ## Snel starten
@@ -104,8 +121,12 @@ Alle variabelen staan met uitleg in [`.env.example`](.env.example). Geheimen kom
 | `JWT_SECRET` | auth-service, api-gateway | – (verplicht, min. 32 tekens) | Geheim om tokens te ondertekenen en te controleren |
 | `JWT_VALIDITY_DAYS` | auth-service | 30 | Aantal dagen dat een token geldig blijft |
 | `DOCKER_USER` | Compose, Actions | roelvanuytven | Docker Hub-gebruiker van de images |
-| `MYSQL_DB_HOST`, `MYSQL_DB_PORT`, `MYSQL_DB_USERNAME`, `MYSQL_DB_PASSWORD` | auth-service | localhost, 3306, root, leeg | Verbinding met MySQL |
+| `MYSQL_DB_HOST`, `MYSQL_DB_PORT`, `MYSQL_DB_USERNAME`, `MYSQL_DB_PASSWORD` | auth-service, map-service | localhost, 3306, root, leeg | Verbinding met MySQL |
+| `MYSQL_DB_NAME` | auth-service, map-service | stepire_auth, stepire_map | Naam van de eigen databank |
 | `AUTH_SERVICE_BASEURL` | api-gateway | localhost:8081 | Adres van de auth-service |
+| `MAP_SERVICE_BASEURL` | api-gateway | localhost:8082 | Adres van de map-service |
+| `MAP_LOAD_ON_STARTUP` | map-service | true | Straten inladen via Overpass bij de start (zet op false zonder internet) |
+| `OVERPASS_SERVERS` | map-service | 3 publieke servers | Overpass-servers, gescheiden door komma's, in volgorde van proberen |
 | `CORS_ALLOWED_ORIGINS` | api-gateway | `http://localhost:*`, `http://127.0.0.1:*` | Webadressen die de gateway mogen aanroepen (web-versie van de app) |
 
 ## Commando's
@@ -158,7 +179,7 @@ De backend staat online op **<https://158-101-210-174.sslip.io>** (probeer
 [`/auth/status`](https://158-101-210-174.sslip.io/auth/status)).
 
 De backend draait op een gratis ARM-VM met Docker Compose, achter Caddy met HTTPS. De server
-haalt zelf elke 5 minuten de nieuwste images op. Alles staat in [`deploy/`](deploy/README.md).
+werkt zichzelf elke 5 minuten bij (nieuwe images en nieuwe serverbestanden). Alles staat in [`deploy/`](deploy/README.md).
 
 ## Uitbreidingen (extra's van de opdracht)
 
