@@ -1,5 +1,9 @@
 server:
   port: 8083
+  # Op de server staat Caddy (HTTPS) voor de gateway. Caddy geeft in de headers X-Forwarded-*
+  # door met welk adres en protocol het verzoek echt binnenkwam. Zonder deze instelling denkt de
+  # gateway dat alles via http komt en weigert ze een POST uit de browser als "vreemd adres" (403).
+  forward-headers-strategy: framework
 
 spring:
   application:

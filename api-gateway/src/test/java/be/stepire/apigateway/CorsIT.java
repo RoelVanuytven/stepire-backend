@@ -1,5 +1,7 @@
 package be.stepire.apigateway;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,6 +33,21 @@ class CorsIT {
         .isOk()
         .expectHeader()
         .valueEquals(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5000");
+  }
+
+  @Test
+  void testSameOriginPostBehindHttpsProxyIsNotTreatedAsCrossOrigin() {
+    // Zoals op de server: Caddy ontvangt https en stuurt door via http met X-Forwarded-headers.
+    // De browser stuurt bij een POST altijd een Origin mee, ook naar het eigen adres.
+    webTestClient
+        .post()
+        .uri("/auth/login")
+        .header(HttpHeaders.ORIGIN, "https://stepire.example")
+        .header("X-Forwarded-Proto", "https")
+        .header("X-Forwarded-Host", "stepire.example")
+        .exchange()
+        .expectStatus()
+        .value(status -> assertNotEquals(403, status));
   }
 
   @Test
