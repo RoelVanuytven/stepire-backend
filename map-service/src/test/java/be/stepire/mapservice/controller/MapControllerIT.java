@@ -2,6 +2,8 @@ package be.stepire.mapservice.controller;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,7 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import be.stepire.mapservice.AbstractIT;
 import be.stepire.mapservice.TestFixtures;
+import be.stepire.mapservice.dto.OwnerInfo;
 import be.stepire.mapservice.service.MapDataLoader;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -132,5 +136,34 @@ class MapControllerIT extends AbstractIT {
         .perform(get("/api/map/bestaat-niet"))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  void testStreetsShowOwnerFromScoreService() throws Exception {
+    loadTestgem();
+    when(ownerClient.owners(any()))
+        .thenReturn(
+            Map.of(
+                "testgem-westdorp-kerkstraat",
+                new OwnerInfo("testgem-westdorp-kerkstraat", "StapGraaf42", "#C4552D")));
+
+    mockMvc
+        .perform(get("/api/map/streets").param("bbox", "5.01,51.14,5.05,51.17"))
+        .andExpect(jsonPath("$[0].ownerName").value("StapGraaf42"))
+        .andExpect(jsonPath("$[0].ownerColor").value("#C4552D"));
+  }
+
+  @Test
+  void testInternalStreetsHaveLinesButNoOwners() throws Exception {
+    loadTestgem();
+
+    mockMvc
+        .perform(get("/api/internal/streets").param("bbox", "5.01,51.14,5.05,51.17"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", hasSize(1)))
+        .andExpect(jsonPath("$[0].lengthMeters").isNumber())
+        .andExpect(jsonPath("$[0].lines", hasSize(2)))
+        .andExpect(jsonPath("$[0].ownerName").value(nullValue()));
+    verifyNoInteractions(ownerClient);
   }
 }

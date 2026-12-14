@@ -1,5 +1,6 @@
 package be.stepire.mapservice.mapper;
 
+import be.stepire.mapservice.dto.OwnerInfo;
 import be.stepire.mapservice.dto.StreetResponse;
 import be.stepire.mapservice.model.Street;
 import org.springframework.stereotype.Component;
@@ -9,20 +10,20 @@ import org.springframework.stereotype.Component;
 public class StreetMapper {
 
   /**
-   * Zet een straat om. De eigenaar is nog leeg: punten en eigenaars komen in fase 4 van de
-   * score-service.
+   * Zet een straat om, met haar eigenaar (uit de score-service).
    *
    * @param street de straat
+   * @param owner de eigenaar, of null als de straat vrij is
    * @return de straat voor de app
    */
-  public StreetResponse toResponse(Street street) {
+  public StreetResponse toResponse(Street street, OwnerInfo owner) {
     return new StreetResponse(
         street.getStreetId(),
         street.getName(),
         street.getDistrictId(),
         street.getLengthMeters(),
         street.getGeometry(),
-        null,
-        null);
+        owner == null ? null : owner.playerName(),
+        owner == null ? null : owner.color());
   }
 }

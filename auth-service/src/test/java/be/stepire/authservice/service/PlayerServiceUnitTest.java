@@ -8,6 +8,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import be.stepire.authservice.dto.PlayerResponse;
+import be.stepire.authservice.dto.PlayerSummaryResponse;
+import be.stepire.authservice.dto.PlayerTotals;
 import be.stepire.authservice.dto.PlayerUpdateRequest;
 import be.stepire.authservice.exception.InvalidPlayerNameException;
 import be.stepire.authservice.exception.PlayerAlreadyExistsException;
@@ -15,6 +17,7 @@ import be.stepire.authservice.exception.PlayerNotFoundException;
 import be.stepire.authservice.mapper.PlayerMapper;
 import be.stepire.authservice.model.Player;
 import be.stepire.authservice.repository.PlayerRepository;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +32,7 @@ class PlayerServiceUnitTest {
   private static final String PLAYER_ID = "11111111-2222-3333-4444-555555555555";
 
   @Mock private PlayerRepository playerRepository;
+  @Mock private GameDataClient gameDataClient;
 
   private PlayerService playerService;
   private Player player;
@@ -36,7 +40,8 @@ class PlayerServiceUnitTest {
   @BeforeEach
   void setUp() {
     playerService =
-        new PlayerService(playerRepository, new PlayerMapper(), new PlayerNameValidator());
+        new PlayerService(
+            playerRepository, new PlayerMapper(), new PlayerNameValidator(), gameDataClient);
     player =
         Player.builder()
             .playerId(PLAYER_ID)
@@ -50,6 +55,7 @@ class PlayerServiceUnitTest {
   void testGetProfileReturnsPlayer() {
     // Arrange
     when(playerRepository.findByPlayerId(PLAYER_ID)).thenReturn(Optional.of(player));
+    when(gameDataClient.totalsOf(PLAYER_ID)).thenReturn(new PlayerTotals(12400, 3210));
 
     // Act
     PlayerResponse response = playerService.getProfile(PLAYER_ID);
@@ -57,6 +63,8 @@ class PlayerServiceUnitTest {
     // Assert
     assertEquals("StapGraaf42", response.playerName());
     assertEquals("stap@example.com", response.email());
+    assertEquals(12400, response.empireMeters());
+    assertEquals(3210, response.points());
   }
 
   @Test
@@ -146,5 +154,25 @@ class PlayerServiceUnitTest {
 
     // Assert
     verify(playerRepository).delete(player);
+  }
+
+  @Test
+  void testDeleteAccountAlsoDeletesWalksAndScores() {
+    when(playerRepository.findByPlayerId(PLAYER_ID)).thenReturn(Optional.of(player));
+
+    playerService.deleteAccount(PLAYER_ID);
+
+    verify(playerRepository).delete(player);
+    verify(gameDataClient).deleteAllOf(PLAYER_ID);
+  }
+
+  @Test
+  void testLookupGivesOnlyNameAndColor() {
+    when(playerRepository.findByPlayerIdIn(List.of(PLAYER_ID, "onbekend")))
+        .thenReturn(List.of(player));
+
+    List<PlayerSummaryResponse> result = playerService.lookup(List.of(PLAYER_ID, "onbekend"));
+
+    assertEquals(List.of(new PlayerSummaryResponse(PLAYER_ID, "StapGraaf42", "#C4552D")), result);
   }
 }

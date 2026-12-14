@@ -1,6 +1,8 @@
 package be.stepire.authservice.repository;
 
 import be.stepire.authservice.model.Player;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -38,4 +40,12 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
    * @return true als de naam al gebruikt is
    */
   boolean existsByPlayerNameIgnoreCase(String playerName);
+
+  /**
+   * Meerdere spelers tegelijk (voor de namen en kleuren op de kaart).
+   *
+   * @param playerIds de publieke sleutels
+   * @return de gevonden spelers
+   */
+  List<Player> findByPlayerIdIn(Collection<String> playerIds);
 }

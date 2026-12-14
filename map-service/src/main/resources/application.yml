@@ -46,6 +46,12 @@ stepire:
         nis-code: "13025"
         province: Antwerpen
 
+  # De score-service geeft de eigenaar van elke straat (intern, niet via de gateway).
+  # Antwoordt ze niet binnen de wachttijd, dan komen de straten zonder kleur.
+  services:
+    score-url: http://${SCORE_SERVICE_BASEURL:localhost:8085}
+    score-timeout: PT2S
+
 management:
   endpoints:
     web:

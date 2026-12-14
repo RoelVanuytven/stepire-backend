@@ -2,10 +2,12 @@ package be.stepire.mapservice.service;
 
 import be.stepire.mapservice.dto.GeoBounds;
 import be.stepire.mapservice.dto.MunicipalityResponse;
+import be.stepire.mapservice.dto.OwnerInfo;
 import be.stepire.mapservice.dto.StreetResponse;
 import be.stepire.mapservice.mapper.MunicipalityMapper;
 import be.stepire.mapservice.mapper.StreetMapper;
 import be.stepire.mapservice.model.District;
+import be.stepire.mapservice.model.Street;
 import be.stepire.mapservice.repository.DistrictRepository;
 import be.stepire.mapservice.repository.MunicipalityRepository;
 import be.stepire.mapservice.repository.StreetRepository;
@@ -27,6 +29,7 @@ public class MapService {
   private final BboxParser bboxParser;
   private final MunicipalityMapper municipalityMapper;
   private final StreetMapper streetMapper;
+  private final OwnerClient ownerClient;
 
   /**
    * De gemeenten waarvan de straten ingeladen zijn, elk met haar deelgemeenten.
@@ -47,18 +50,36 @@ public class MapService {
   }
 
   /**
-   * De straten in een gebied.
+   * De straten in een gebied, elk met de naam en kleur van haar eigenaar.
    *
    * @param bbox het gebied als "minLon,minLat,maxLon,maxLat"
    * @return de straten die het gebied raken, op naam
    */
   @Transactional(readOnly = true)
   public List<StreetResponse> getStreets(String bbox) {
-    GeoBounds bounds = bboxParser.parse(bbox);
-    return streetRepository
-        .findInBounds(bounds.minLon(), bounds.minLat(), bounds.maxLon(), bounds.maxLat())
-        .stream()
-        .map(streetMapper::toResponse)
+    List<Street> streets = findStreets(bbox);
+    Map<String, OwnerInfo> owners =
+        ownerClient.owners(streets.stream().map(Street::getStreetId).toList());
+    return streets.stream()
+        .map(street -> streetMapper.toResponse(street, owners.get(street.getStreetId())))
         .toList();
+  }
+
+  /**
+   * De straten in een gebied, zonder eigenaars (voor de score-service, die de eigenaars zelf
+   * bijhoudt).
+   *
+   * @param bbox het gebied als "minLon,minLat,maxLon,maxLat"
+   * @return de straten die het gebied raken, op naam
+   */
+  @Transactional(readOnly = true)
+  public List<StreetResponse> getStreetsWithoutOwners(String bbox) {
+    return findStreets(bbox).stream().map(street -> streetMapper.toResponse(street, null)).toList();
+  }
+
+  private List<Street> findStreets(String bbox) {
+    GeoBounds bounds = bboxParser.parse(bbox);
+    return streetRepository.findInBounds(
+        bounds.minLon(), bounds.minLat(), bounds.maxLon(), bounds.maxLat());
   }
 }

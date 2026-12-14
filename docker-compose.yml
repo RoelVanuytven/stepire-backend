@@ -43,6 +43,8 @@ services:
       MYSQL_DB_USERNAME: root
       MYSQL_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Zet JWT_SECRET in .env (minstens 32 tekens)}
+      SCORE_SERVICE_BASEURL: score-service:8085
+      WALK_SERVICE_BASEURL: walk-service:8084
 
   # Straten en deelgemeenten. Eigen databank (stepire_map) in dezelfde MySQL-server als de
   # auth-service: zo draait er maar één MySQL. Bij de eerste start laadt de service de straten
@@ -61,6 +63,7 @@ services:
       MYSQL_DB_USERNAME: root
       MYSQL_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MAP_LOAD_ON_STARTUP: ${MAP_LOAD_ON_STARTUP:-true}
+      SCORE_SERVICE_BASEURL: score-service:8085
 
   # Wandelingen en GPS-sporen (MongoDB). Vraagt de punten aan de score-service.
   walk-service:
@@ -97,11 +100,13 @@ services:
     depends_on:
       - auth-service
       - map-service
+      - walk-service
     ports:
       - "8083:8083"
     environment:
       AUTH_SERVICE_BASEURL: auth-service:8081
       MAP_SERVICE_BASEURL: map-service:8082
+      WALK_SERVICE_BASEURL: walk-service:8084
       JWT_SECRET: ${JWT_SECRET:?Zet JWT_SECRET in .env (minstens 32 tekens)}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*}
 
