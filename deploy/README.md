@@ -102,6 +102,28 @@ sudo tail /var/log/stepire-update.log                                 # wat deed
 free -m                                                               # hoeveel geheugen is er vrij?
 ```
 
+## Rooktest: wandelen en scoren nakijken (op de server)
+
+`smoke-test.py` bewaart een wandeling langs een echte straat in Balen, kijkt punten, eigenaar en
+totalen na en ruimt alles weer op. Het script praat binnen het Docker-netwerk met de services,
+met een wegwerpspeler (`X-Player-Id: rooktest-...`): er is geen account of wachtwoord nodig.
+
+```bash
+ssh -i ~/.ssh/stepire_key ubuntu@<ip>
+curl -fsSLO https://raw.githubusercontent.com/RoelVanuytven/stepire-backend/main/deploy/smoke-test.py
+sudo python3 smoke-test.py                 # eindigt met GESLAAGD of het aantal fouten
+```
+
+Manueel kan hetzelfde met `curl` vanuit een container in hetzelfde netwerk, bijvoorbeeld:
+
+```bash
+sudo docker run --rm --network stepire_default curlimages/curl -s \
+  "http://map-service:8082/api/internal/streets?bbox=5.164,51.164,5.176,51.172"
+sudo docker run --rm --network stepire_default curlimages/curl -s -X POST \
+  -H "Content-Type: application/json" -d '{"streetIds":["<streetId>"]}' \
+  http://score-service:8085/api/internal/owners
+```
+
 ## De app tegen de server laten praten
 
 ```bash
