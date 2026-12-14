@@ -1,0 +1,9 @@
+# Regels voor de controle van openapi.yaml (npm run lint:api)
+extends:
+  - recommended
+rules:
+  operation-operationId: off
+  operation-4xx-response: off
+  tag-description: off
+  no-server-example.com: off
+  info-license: off
