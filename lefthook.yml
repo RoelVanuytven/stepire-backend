@@ -1,0 +1,5 @@
+# Controles voor elke commit. Eenmalig activeren: `npx lefthook install`
+pre-commit:
+  commands:
+    lint:
+      run: ./mvnw -q -B checkstyle:check spotless:check

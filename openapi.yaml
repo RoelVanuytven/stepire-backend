@@ -1,0 +1,494 @@
+openapi: 3.0.3
+info:
+  title: Stepire API
+  version: 0.1.0
+  description: >
+    Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
+    API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
+servers:
+  - url: http://localhost:8083
+    description: Gateway lokaal (Docker Compose)
+  - url: http://localhost:4010
+    description: Mock-server (Prism)
+tags:
+  - name: auth
+  - name: players
+  - name: map
+  - name: walks
+  - name: rankings
+  - name: weather
+  - name: groups
+security:
+  - bearerAuth: []
+paths:
+  /auth/status:
+    get:
+      tags: [auth]
+      summary: Draait de auth-service?
+      security: []
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StatusResponse" }
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Account aanmaken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201":
+          description: Account aangemaakt en ingelogd
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Inloggen
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: Ingelogd
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "401": { $ref: "#/components/responses/Error" }
+  /players/me:
+    get:
+      tags: [players]
+      summary: Eigen profiel, rijk en punten
+      responses:
+        "200":
+          description: Profiel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlayerResponse" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [players]
+      summary: Spelersnaam of kleur aanpassen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlayerUpdateRequest" }
+      responses:
+        "200":
+          description: Aangepast profiel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlayerResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [players]
+      summary: Eigen account verwijderen
+      responses:
+        "204": { description: Verwijderd }
+  /map/municipalities:
+    get:
+      tags: [map]
+      summary: Ingeladen gemeenten met hun deelgemeenten
+      responses:
+        "200":
+          description: Gemeenten
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MunicipalityResponse" }
+  /map/streets:
+    get:
+      tags: [map]
+      summary: Straten met kleur van de eigenaar in het zichtbare gebied
+      parameters:
+        - name: bbox
+          in: query
+          required: true
+          description: minLon,minLat,maxLon,maxLat
+          schema: { type: string, example: "5.10,51.15,5.20,51.20" }
+      responses:
+        "200":
+          description: Straten
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/StreetResponse" }
+  /walks:
+    get:
+      tags: [walks]
+      summary: Eigen wandelingen (zoeken en sorteren)
+      parameters:
+        - { name: q, in: query, description: Zoeken op naam, schema: { type: string } }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [date, points], default: date }
+      responses:
+        "200":
+          description: Wandelingen
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/WalkResponse" }
+    post:
+      tags: [walks]
+      summary: Wandeling doorsturen; geeft punten en veroverde straten terug
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WalkRequest" }
+      responses:
+        "201":
+          description: Verwerkte wandeling
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WalkResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+  /walks/{walkId}:
+    parameters:
+      - { name: walkId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [walks]
+      summary: Eén wandeling met haar straten
+      responses:
+        "200":
+          description: Wandeling
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WalkResponse" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [walks]
+      summary: Naam en notitie van een wandeling aanpassen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WalkUpdateRequest" }
+      responses:
+        "200":
+          description: Aangepaste wandeling
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WalkResponse" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [walks]
+      summary: Wandeling verwijderen (punten blijven behouden)
+      responses:
+        "204": { description: Verwijderd }
+        "404": { $ref: "#/components/responses/Error" }
+  /rankings/{level}/{areaId}:
+    get:
+      tags: [rankings]
+      summary: Ranking van een straat, deelgemeente of gemeente
+      parameters:
+        - name: level
+          in: path
+          required: true
+          schema: { type: string, enum: [street, district, municipality] }
+        - { name: areaId, in: path, required: true, schema: { type: string } }
+        - name: type
+          in: query
+          schema: { type: string, enum: [empire, points], default: empire }
+        - { name: q, in: query, description: Zoeken op spelersnaam, schema: { type: string } }
+      responses:
+        "200":
+          description: Ranking
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RankingEntryResponse" }
+  /weather/bonus:
+    get:
+      tags: [weather]
+      summary: Weerbonus van nu op een plaats
+      parameters:
+        - { name: lat, in: query, required: true, schema: { type: number, format: double } }
+        - { name: lon, in: query, required: true, schema: { type: number, format: double } }
+      responses:
+        "200":
+          description: Weerbonus
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WeatherBonusResponse" }
+  /groups:
+    get:
+      tags: [groups]
+      summary: Groepen (zoeken op naam, filter op eigen groepen)
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: mine, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: Groepen
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/GroupResponse" }
+    post:
+      tags: [groups]
+      summary: Groep aanmaken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupRequest" }
+      responses:
+        "201":
+          description: Aangemaakte groep
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+  /groups/{groupId}:
+    parameters:
+      - { name: groupId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [groups]
+      summary: Eén groep met haar leden
+      responses:
+        "200":
+          description: Groep
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupResponse" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [groups]
+      summary: Groep aanpassen (enkel de eigenaar)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupRequest" }
+      responses:
+        "200":
+          description: Aangepaste groep
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupResponse" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [groups]
+      summary: Groep verwijderen (enkel de eigenaar)
+      responses:
+        "204": { description: Verwijderd }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /groups/{groupId}/join:
+    post:
+      tags: [groups]
+      summary: Aansluiten bij een groep
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Groep met jou als lid
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupResponse" }
+        "404": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Error:
+      description: Fout in de vaste vorm
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+  schemas:
+    StatusResponse:
+      type: object
+      required: [service, version, time]
+      properties:
+        service: { type: string, example: auth-service }
+        version: { type: string, example: 0.0.1-SNAPSHOT }
+        time: { type: string, format: date-time }
+    ErrorResponse:
+      type: object
+      required: [status, code, message, time]
+      properties:
+        status: { type: integer, example: 400 }
+        code: { type: string, example: VALIDATION_ERROR }
+        message: { type: string, example: "playerName: mag niet leeg zijn" }
+        time: { type: string, format: date-time }
+    RegisterRequest:
+      type: object
+      required: [playerName, email, password, isThirteenOrOlder]
+      properties:
+        playerName: { type: string, minLength: 3, maxLength: 20, example: StapGraaf42 }
+        email: { type: string, format: email }
+        password: { type: string, format: password, minLength: 8 }
+        isThirteenOrOlder: { type: boolean }
+        parentEmail:
+          type: string
+          format: email
+          nullable: true
+          description: Verplicht als isThirteenOrOlder false is
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+    AuthResponse:
+      type: object
+      required: [token, player]
+      properties:
+        token: { type: string, description: JWT voor de Authorization-header }
+        player: { $ref: "#/components/schemas/PlayerResponse" }
+    PlayerResponse:
+      type: object
+      required: [playerId, playerName, color, empireMeters, points]
+      properties:
+        playerId: { type: string, format: uuid }
+        playerName: { type: string, example: StapGraaf42 }
+        color: { type: string, example: "#C4552D" }
+        empireMeters: { type: integer, description: Lengte van alle straten in jouw kleur, example: 12400 }
+        points: { type: integer, example: 3210 }
+    PlayerUpdateRequest:
+      type: object
+      properties:
+        playerName: { type: string, minLength: 3, maxLength: 20 }
+        color: { type: string, example: "#8A6A88" }
+    MunicipalityResponse:
+      type: object
+      required: [municipalityId, name, districts]
+      properties:
+        municipalityId: { type: string, example: balen }
+        name: { type: string, example: Balen }
+        districts:
+          type: array
+          items:
+            type: object
+            required: [districtId, name]
+            properties:
+              districtId: { type: string, example: balen-olmen }
+              name: { type: string, example: Olmen }
+    StreetResponse:
+      type: object
+      required: [streetId, name, lengthMeters, geometry]
+      properties:
+        streetId: { type: string }
+        name: { type: string, example: Kerkstraat }
+        districtId: { type: string }
+        lengthMeters: { type: integer, example: 340 }
+        geometry:
+          type: array
+          description: Lijn van de straat als [lon, lat]-punten
+          items:
+            type: array
+            items: { type: number, format: double }
+            minItems: 2
+            maxItems: 2
+        ownerName: { type: string, nullable: true, example: StapGraaf42 }
+        ownerColor: { type: string, nullable: true, example: "#C4552D" }
+    GpsPoint:
+      type: object
+      required: [lat, lon, time, accuracyMeters]
+      properties:
+        lat: { type: number, format: double }
+        lon: { type: number, format: double }
+        time: { type: string, format: date-time }
+        accuracyMeters: { type: number, format: double, example: 8.5 }
+    WalkRequest:
+      type: object
+      required: [startedAt, endedAt, points]
+      properties:
+        name: { type: string, nullable: true, example: Avondwandeling }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time }
+        points:
+          type: array
+          items: { $ref: "#/components/schemas/GpsPoint" }
+    WalkUpdateRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        note: { type: string, nullable: true, maxLength: 500 }
+    WalkResponse:
+      type: object
+      required: [walkId, name, startedAt, endedAt, distanceMeters, points, streets]
+      properties:
+        walkId: { type: string }
+        name: { type: string, example: Avondwandeling }
+        note: { type: string, nullable: true }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time }
+        distanceMeters: { type: integer, example: 5200 }
+        points: { type: integer, example: 640 }
+        weatherBonus: { type: string, enum: [NONE, RAIN, FROST], example: RAIN }
+        streets:
+          type: array
+          items:
+            type: object
+            required: [streetId, name, points, conquered]
+            properties:
+              streetId: { type: string }
+              name: { type: string, example: Kerkstraat }
+              points: { type: integer, example: 34 }
+              conquered: { type: boolean }
+    RankingEntryResponse:
+      type: object
+      required: [rank, playerName, color, empireMeters, points]
+      properties:
+        rank: { type: integer, example: 1 }
+        playerName: { type: string, example: StapGraaf42 }
+        color: { type: string, example: "#C4552D" }
+        empireMeters: { type: integer, example: 12400 }
+        points: { type: integer, example: 3210 }
+        title: { type: string, nullable: true, example: Baron }
+    WeatherBonusResponse:
+      type: object
+      required: [bonus, multiplier, source]
+      properties:
+        bonus: { type: string, enum: [NONE, RAIN, FROST] }
+        multiplier: { type: number, format: double, example: 1.5 }
+        source: { type: string, example: LibreWXR }
+        temperatureCelsius: { type: number, format: double, nullable: true }
+    GroupRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 3, maxLength: 40, example: Chiro zondagwandeling }
+        description: { type: string, nullable: true, maxLength: 300 }
+    GroupResponse:
+      type: object
+      required: [groupId, name, ownerName, memberCount, isMember, isOwner]
+      properties:
+        groupId: { type: string }
+        name: { type: string, example: Chiro zondagwandeling }
+        description: { type: string, nullable: true }
+        ownerName: { type: string, example: StapGraaf42 }
+        memberCount: { type: integer, example: 12 }
+        isMember: { type: boolean }
+        isOwner: { type: boolean }
+        members:
+          type: array
+          items: { type: string, example: StapGraaf42 }

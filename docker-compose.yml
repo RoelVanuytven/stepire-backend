@@ -1,0 +1,69 @@
+# Start de volledige Stepire-backend:  docker compose up -d --build
+# Eerst per service de jar bouwen:      make build   (of mvnw.cmd -DskipTests package)
+services:
+  mysql-auth:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Zet MYSQL_ROOT_PASSWORD in .env}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_auth_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Vanaf plakje 4 (wandelen en scoren): GPS-sporen
+  mongo-walks:
+    image: mongo:8
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_walks_data:/data/db
+
+  # Vanaf plakje 5 (rankings) en voor rate limiting op de gateway
+  redis:
+    image: redis:8
+    ports:
+      - "6379:6379"
+
+  auth-service:
+    image: ${DOCKER_USER:-roelvanuytven}/stepire-auth-service:latest
+    build: ./auth-service
+    depends_on:
+      mysql-auth:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    environment:
+      MYSQL_DB_HOST: mysql-auth
+      MYSQL_DB_PORT: 3306
+      MYSQL_DB_USERNAME: root
+      MYSQL_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+
+  api-gateway:
+    image: ${DOCKER_USER:-roelvanuytven}/stepire-api-gateway:latest
+    build: ./api-gateway
+    depends_on:
+      - auth-service
+    ports:
+      - "8083:8083"
+    environment:
+      AUTH_SERVICE_BASEURL: auth-service:8081
+
+  # Nagemaakte API op basis van het OpenAPI-contract, zodat de app kan bouwen
+  # terwijl de backend groeit:  docker compose --profile mock up api-mock
+  api-mock:
+    profiles: ["mock"]
+    image: stoplight/prism:5
+    command: mock -h 0.0.0.0 /openapi.yaml
+    ports:
+      - "4010:4010"
+    volumes:
+      - ./openapi.yaml:/openapi.yaml:ro
+
+volumes:
+  mysql_auth_data:
+  mongo_walks_data:

@@ -1,0 +1,24 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # /auth/** op de gateway -> /api/auth/** op de auth-service
+            - id: auth-service
+              uri: http://${AUTH_SERVICE_BASEURL:localhost:8081}
+              predicates:
+                - Path=/auth/**
+              filters:
+                - RewritePath=/auth/(?<segment>.*), /api/auth/$\{segment}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,13 @@
+{
+  "name": "stepire-backend-tooling",
+  "private": true,
+  "description": "Hulpmiddelen rond de backend: controle van het API-contract en Git-hooks. De services zelf zijn Java (Maven).",
+  "scripts": {
+    "lint:api": "redocly lint openapi.yaml",
+    "hooks": "lefthook install"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.0.0",
+    "lefthook": "^2.0.0"
+  }
+}

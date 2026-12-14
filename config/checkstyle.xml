@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!-- Stepire-regels: kleine bestanden, geen dode code, elke klasse gedocumenteerd. -->
+<module name="Checker">
+  <property name="severity" value="error"/>
+  <!-- Richtlijn: hoogstens ±250 regels per bestand; wordt het groter, splits het dan. -->
+  <module name="FileLength">
+    <property name="max" value="250"/>
+  </module>
+  <module name="TreeWalker">
+    <module name="UnusedImports"/>
+    <module name="AvoidStarImport"/>
+    <module name="OneTopLevelClass"/>
+    <module name="MissingJavadocType"/>
+    <module name="EmptyCatchBlock"/>
+    <module name="MethodLength">
+      <property name="max" value="60"/>
+    </module>
+  </module>
+</module>
