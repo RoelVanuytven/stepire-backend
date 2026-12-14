@@ -15,7 +15,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # Vanaf plakje 4 (wandelen en scoren): GPS-sporen
+  # Wandelingen: GPS-sporen (walk-service)
   mongo-walks:
     image: mongo:8
     ports:
@@ -61,6 +61,18 @@ services:
       MYSQL_DB_USERNAME: root
       MYSQL_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MAP_LOAD_ON_STARTUP: ${MAP_LOAD_ON_STARTUP:-true}
+
+  # Wandelingen en GPS-sporen (MongoDB). Vraagt de punten aan de score-service.
+  walk-service:
+    image: ${DOCKER_USER:-roelvanuytven}/stepire-walk-service:latest
+    build: ./walk-service
+    depends_on:
+      - mongo-walks
+    ports:
+      - "8084:8084"
+    environment:
+      MONGO_URI: mongodb://mongo-walks:27017/stepire_walks
+      SCORE_SERVICE_BASEURL: score-service:8085
 
   api-gateway:
     image: ${DOCKER_USER:-roelvanuytven}/stepire-api-gateway:latest

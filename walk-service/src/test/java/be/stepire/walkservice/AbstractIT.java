@@ -1,0 +1,40 @@
+package be.stepire.walkservice;
+
+import be.stepire.walkservice.repository.WalkRepository;
+import be.stepire.walkservice.service.ScoreClient;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * Basis voor alle integratietests: de hele service met een echte MongoDB in een container. De
+ * score-service is nagemaakt en de geplande taak staat uit. Elke test begint met een lege
+ * collectie.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+@TestPropertySource(properties = "stepire.walk.retry-enabled=false")
+public abstract class AbstractIT {
+
+  /** Speler A. */
+  protected static final String PLAYER_A = "aaaaaaaa-0000-0000-0000-000000000001";
+
+  /** Speler B. */
+  protected static final String PLAYER_B = "bbbbbbbb-0000-0000-0000-000000000002";
+
+  @Autowired protected MockMvc mockMvc;
+  @Autowired protected WalkRepository walkRepository;
+
+  @MockitoBean protected ScoreClient scoreClient;
+
+  @BeforeEach
+  void emptyDatabase() {
+    walkRepository.deleteAll();
+  }
+}
