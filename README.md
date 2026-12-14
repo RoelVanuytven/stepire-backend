@@ -149,11 +149,20 @@ Regels: geen logica in controllers, nooit entities teruggeven, één klasse per 
 [`main-flow.yml`](.github/workflows/main-flow.yml) draait bij elke pull request en bij elke push
 naar `main`: lint, bouwen, alle tests en een Docker-image per service. Op `main` gaan de images
 naar Docker Hub (secrets `DOCKER_USER` en `DOCKER_PASSWORD`).
+De images worden voor **amd64 en arm64** gebouwd (buildx), zodat ze zowel op een gewone pc als op
+de ARM-server draaien.
+
+## Online (Oracle Cloud Always Free)
+
+De backend draait op een gratis ARM-VM met Docker Compose, achter Caddy met HTTPS. De server
+haalt zelf elke 5 minuten de nieuwste images op. Alles staat in [`deploy/`](deploy/README.md).
 
 ## Uitbreidingen (extra's van de opdracht)
 
-Gepland: eigen auth-service (2.3), rate limiting op de gateway (2.5), Kubernetes-manifesten
-(2.2) met ClusterIP en NodePort (2.2.2), Prometheus (2.2.1) en Grafana (2.2.1.1).
+Klaar: eigen auth-service met JWT in plaats van GCP OAuth2 (2.3).
+
+Gepland: rate limiting op de gateway (2.5), Kubernetes-manifesten (2.2) met ClusterIP en NodePort
+(2.2.2), Prometheus (2.2.1) en Grafana (2.2.1.1).
 
 ## Meewerken
 

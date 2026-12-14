@@ -63,13 +63,28 @@ jobs:
         with:
           name: jars
 
-      - name: Docker build
-        run: docker build -t stepire-${{ matrix.service }}:ci ./${{ matrix.service }}
+      # De server bij Oracle Cloud heeft een ARM-processor, een gewone pc een Intel/AMD.
+      # Buildx bouwt het image voor beide in één keer (multi-platform). Omdat de Dockerfile
+      # enkel de jar kopieert en niets uitvoert, is er geen emulatie (QEMU) nodig.
+      - name: Set up Docker Buildx
+        run: docker buildx create --use --name stepire-builder
+
+      # Op een pull request: enkel controleren dat het image voor beide platformen bouwt
+      - name: Docker build (amd64 + arm64)
+        if: github.ref != 'refs/heads/main' || env.DOCKER_USER == ''
+        run: >
+          docker buildx build
+          --platform linux/amd64,linux/arm64
+          -t stepire-${{ matrix.service }}:ci
+          ./${{ matrix.service }}
 
       # Enkel op main en enkel als de Docker Hub-secrets ingesteld zijn
-      - name: Push container to Docker Hub
+      - name: Build and push container to Docker Hub (amd64 + arm64)
         if: github.ref == 'refs/heads/main' && env.DOCKER_USER != ''
         run: |
           echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "$DOCKER_USER" --password-stdin
-          docker tag stepire-${{ matrix.service }}:ci "$DOCKER_USER/stepire-${{ matrix.service }}:latest"
-          docker push "$DOCKER_USER/stepire-${{ matrix.service }}:latest"
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            -t "$DOCKER_USER/stepire-${{ matrix.service }}:latest" \
+            --push \
+            ./${{ matrix.service }}
