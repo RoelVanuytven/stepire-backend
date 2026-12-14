@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Maakt de Stepire-server aan op Oracle Cloud: netwerk, firewall en de VM, in één keer.
+#
+# Gebruik: open in de Oracle Cloud Console de Cloud Shell (icoon >_ rechtsboven) en plak:
+#
+#   curl -fsSL https://raw.githubusercontent.com/RoelVanuytven/stepire-backend/main/deploy/oracle-create.sh | bash
+#
+# Het script is veilig om opnieuw te starten: wat al bestaat, wordt hergebruikt.
+# Alles blijft binnen Always Free: 1 OCPU en 6 GB op een ARM-VM (VM.Standard.A1.Flex).
+# Er staan geen geheimen in dit script; de server maakt die zelf aan (zie cloud-init.yaml).
+set -euo pipefail
+
+RAW=https://raw.githubusercontent.com/RoelVanuytven/stepire-backend/main/deploy
+NAME=stepire
+SHAPE=VM.Standard.A1.Flex
+COMPARTMENT="${OCI_TENANCY:?Start dit script in de Cloud Shell van Oracle (OCI_TENANCY ontbreekt)}"
+
+# Geeft het id terug van iets dat al bestaat, of niets.
+find_id() {
+  local id
+  id="$("$@" --query 'data[0].id' --raw-output 2>/dev/null || true)"
+  if [ -n "$id" ] && [ "$id" != "null" ]; then echo "$id"; fi
+}
+
+echo "1/6 Netwerk (VCN)"
+VCN="$(find_id oci network vcn list --compartment-id "$COMPARTMENT" --display-name "$NAME-vcn")"
+if [ -z "$VCN" ]; then
+  VCN="$(oci network vcn create --compartment-id "$COMPARTMENT" --cidr-blocks '["10.0.0.0/16"]' \
+    --display-name "$NAME-vcn" --dns-label "$NAME" --wait-for-state AVAILABLE \
+    --query 'data.id' --raw-output)"
+fi
+
+echo "2/6 Toegang tot het internet (internet gateway + route)"
+IGW="$(find_id oci network internet-gateway list --compartment-id "$COMPARTMENT" --vcn-id "$VCN")"
+if [ -z "$IGW" ]; then
+  IGW="$(oci network internet-gateway create --compartment-id "$COMPARTMENT" --vcn-id "$VCN" \
+    --is-enabled true --display-name "$NAME-igw" --wait-for-state AVAILABLE \
+    --query 'data.id' --raw-output)"
+fi
+ROUTE_TABLE="$(oci network vcn get --vcn-id "$VCN" --query 'data."default-route-table-id"' --raw-output)"
+oci network route-table update --rt-id "$ROUTE_TABLE" --force \
+  --route-rules "[{\"destination\":\"0.0.0.0/0\",\"destinationType\":\"CIDR_BLOCK\",\"networkEntityId\":\"$IGW\"}]" \
+  > /dev/null
+
+echo "3/6 Firewall van Oracle: poort 22 (SSH), 80 en 443 (web) open"
+SECURITY_LIST="$(oci network vcn get --vcn-id "$VCN" --query 'data."default-security-list-id"' --raw-output)"
+port_rule() {
+  echo "{\"protocol\":\"6\",\"source\":\"0.0.0.0/0\",\"isStateless\":false,\"tcpOptions\":{\"destinationPortRange\":{\"min\":$1,\"max\":$1}}}"
+}
+oci network security-list update --security-list-id "$SECURITY_LIST" --force \
+  --ingress-security-rules "[$(port_rule 22),$(port_rule 80),$(port_rule 443)]" > /dev/null
+
+echo "4/6 Subnet"
+SUBNET="$(find_id oci network subnet list --compartment-id "$COMPARTMENT" --vcn-id "$VCN")"
+if [ -z "$SUBNET" ]; then
+  SUBNET="$(oci network subnet create --compartment-id "$COMPARTMENT" --vcn-id "$VCN" \
+    --cidr-block 10.0.0.0/24 --display-name "$NAME-subnet" --dns-label web \
+    --wait-for-state AVAILABLE --query 'data.id' --raw-output)"
+fi
+
+echo "5/6 Image (Ubuntu 24.04 voor ARM) en opstartscript ophalen"
+IMAGE="$(oci compute image list --compartment-id "$COMPARTMENT" --operating-system "Canonical Ubuntu" \
+  --operating-system-version "24.04" --shape "$SHAPE" --sort-by TIMECREATED --sort-order DESC \
+  --query 'data[0].id' --raw-output)"
+if [ -z "$IMAGE" ] || [ "$IMAGE" = "null" ]; then
+  echo "Geen Ubuntu 24.04-image voor $SHAPE gevonden in deze regio." && exit 1
+fi
+CLOUD_INIT="$(mktemp)"
+curl -fsSL "$RAW/cloud-init.yaml" -o "$CLOUD_INIT"
+
+echo "6/6 De VM aanmaken (1 OCPU, 6 GB, Always Free)"
+INSTANCE="$(find_id oci compute instance list --compartment-id "$COMPARTMENT" \
+  --display-name "$NAME-server" --lifecycle-state RUNNING)"
+if [ -z "$INSTANCE" ]; then
+  ADS="$(oci iam availability-domain list --compartment-id "$COMPARTMENT" --query 'data[].name' --raw-output \
+    | tr -d '[]", ' | grep -v '^$')"
+  # Gratis ARM-capaciteit is soms tijdelijk op ("Out of host capacity"): dan proberen we opnieuw.
+  for attempt in $(seq 1 40); do
+    for AD in $ADS; do
+      if INSTANCE="$(oci compute instance launch --compartment-id "$COMPARTMENT" \
+        --availability-domain "$AD" --shape "$SHAPE" \
+        --shape-config '{"ocpus":1,"memoryInGBs":6}' --image-id "$IMAGE" --subnet-id "$SUBNET" \
+        --assign-public-ip true --display-name "$NAME-server" --user-data-file "$CLOUD_INIT" \
+        --wait-for-state RUNNING --query 'data.id' --raw-output 2> /tmp/stepire-launch.err)"; then
+        break 2
+      fi
+      INSTANCE=""
+      if ! grep -qi "capacity" /tmp/stepire-launch.err; then
+        echo "Aanmaken mislukt:" && cat /tmp/stepire-launch.err && exit 1
+      fi
+    done
+    echo "   Geen vrije capaciteit (poging $attempt/40). Opnieuw over 60 seconden..."
+    sleep 60
+  done
+fi
+if [ -z "$INSTANCE" ]; then
+  echo "Na 40 pogingen nog geen capaciteit. Start het script later opnieuw." && exit 1
+fi
+
+IP="$(oci compute instance list-vnics --instance-id "$INSTANCE" --query 'data[0]."public-ip"' --raw-output)"
+ADDRESS="https://${IP//./-}.sslip.io"
+echo
+echo "KLAAR. De server start nu op en installeert alles zelf (ongeveer 5 minuten)."
+echo "Publiek IP-adres : $IP"
+echo "Adres van de API : $ADDRESS"
+echo "Test             : curl $ADDRESS/auth/status"
