@@ -6,6 +6,14 @@
 #   curl -fsSL https://raw.githubusercontent.com/RoelVanuytven/stepire-backend/main/deploy/oracle-create.sh | bash
 #
 # Het script is veilig om opnieuw te starten: wat al bestaat, wordt hergebruikt.
+#
+# De server vervangen door een nieuwe (bv. na een wijziging aan cloud-init.yaml):
+#
+#   curl -fsSL https://raw.githubusercontent.com/RoelVanuytven/stepire-backend/main/deploy/oracle-create.sh | REPLACE=1 bash
+#
+# Dan komt er eerst een nieuwe VM naast de oude; pas als de nieuwe antwoordt, verdwijnt de oude.
+# Let op: de nieuwe server heeft een ander IP-adres en dus een ander adres, en begint met een
+# lege databank en nieuwe geheimen.
 # Alles blijft binnen Always Free: 1 OCPU en 6 GB op een ARM-VM (VM.Standard.A1.Flex).
 # Er staan geen geheimen in dit script; de server maakt die zelf aan (zie cloud-init.yaml).
 set -euo pipefail
@@ -14,6 +22,7 @@ RAW=https://raw.githubusercontent.com/RoelVanuytven/stepire-backend/main/deploy
 NAME=stepire
 SHAPE=VM.Standard.A1.Flex
 COMPARTMENT="${OCI_TENANCY:?Start dit script in de Cloud Shell van Oracle (OCI_TENANCY ontbreekt)}"
+REPLACE="${REPLACE:-0}"
 
 # Geeft het id terug van iets dat al bestaat, of niets.
 find_id() {
@@ -68,9 +77,23 @@ fi
 CLOUD_INIT="$(mktemp)"
 curl -fsSL "$RAW/cloud-init.yaml" -o "$CLOUD_INIT"
 
+# SSH-sleutel om later op de server te kunnen kijken. De sleutel wordt hier in de Cloud Shell
+# gemaakt en blijft hier staan (~/.ssh/stepire_key); enkel het publieke deel gaat naar de VM.
+KEY="$HOME/.ssh/stepire_key"
+if [ ! -f "$KEY" ]; then
+  mkdir -p "$HOME/.ssh"
+  ssh-keygen -q -t ed25519 -N "" -f "$KEY" -C stepire-cloudshell
+fi
+
 echo "6/6 De VM aanmaken (1 OCPU, 6 GB, Always Free)"
 INSTANCE="$(find_id oci compute instance list --compartment-id "$COMPARTMENT" \
   --display-name "$NAME-server" --lifecycle-state RUNNING)"
+OLD_INSTANCE=""
+if [ -n "$INSTANCE" ] && [ "$REPLACE" = "1" ]; then
+  echo "   Vervangen: er komt een nieuwe VM naast de bestaande."
+  OLD_INSTANCE="$INSTANCE"
+  INSTANCE=""
+fi
 if [ -z "$INSTANCE" ]; then
   ADS="$(oci iam availability-domain list --compartment-id "$COMPARTMENT" --query 'data[].name' --raw-output \
     | tr -d '[]", ' | grep -v '^$')"
@@ -81,6 +104,7 @@ if [ -z "$INSTANCE" ]; then
         --availability-domain "$AD" --shape "$SHAPE" \
         --shape-config '{"ocpus":1,"memoryInGBs":6}' --image-id "$IMAGE" --subnet-id "$SUBNET" \
         --assign-public-ip true --display-name "$NAME-server" --user-data-file "$CLOUD_INIT" \
+        --ssh-authorized-keys-file "$KEY.pub" \
         --wait-for-state RUNNING --query 'data.id' --raw-output 2> /tmp/stepire-launch.err)"; then
         break 2
       fi
@@ -107,3 +131,27 @@ echo "KLAAR. De server start nu op en installeert alles zelf (ongeveer 5 minuten
 echo "Publiek IP-adres : $IP"
 echo "Adres van de API : $ADDRESS"
 echo "Test             : curl $ADDRESS/auth/status"
+echo "Inloggen (SSH)   : ssh -i ~/.ssh/stepire_key ubuntu@$IP   (enkel vanuit deze Cloud Shell)"
+
+if [ -n "$OLD_INSTANCE" ]; then
+  echo
+  echo "Wachten tot de nieuwe server antwoordt (hoogstens 15 minuten)..."
+  READY=0
+  for attempt in $(seq 1 60); do
+    if curl -fsS --max-time 10 "$ADDRESS/auth/status" > /dev/null 2>&1; then
+      READY=1
+      break
+    fi
+    sleep 15
+  done
+  if [ "$READY" = 1 ]; then
+    oci compute instance terminate --instance-id "$OLD_INSTANCE" --force > /dev/null
+    echo "De nieuwe server antwoordt. De oude server is verwijderd."
+    echo "NIEUW ADRES: $ADDRESS"
+  else
+    echo "De nieuwe server antwoordt nog niet; de oude server blijft staan."
+    echo "Test later zelf: curl $ADDRESS/auth/status"
+    echo "Werkt het dan, verwijder de oude met:"
+    echo "  oci compute instance terminate --instance-id $OLD_INSTANCE --force"
+  fi
+fi

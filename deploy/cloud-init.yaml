@@ -10,7 +10,8 @@
 #   2. de firewall van de VM openzetten voor poort 80 en 443
 #   3. docker-compose.prod.yml en de Caddyfile ophalen uit de publieke GitHub-repo
 #   4. een .env maken met willekeurige geheimen (die bestaan enkel op de server)
-#   5. alles starten, en elke 5 minuten kijken of er nieuwe images op Docker Hub staan
+#   5. alles starten, en elke 5 minuten bijwerken met update.sh: nieuwe images van Docker Hub
+#      en nieuwe serverbestanden (docker-compose.prod.yml, Caddyfile) uit de repo
 #
 # Er staan geen geheimen in dit bestand: het mag in Git.
 package_update: true
@@ -22,15 +23,6 @@ packages:
   - iptables-persistent
 
 write_files:
-  - path: /opt/stepire/update.sh
-    permissions: "0755"
-    content: |
-      #!/bin/bash
-      # Haalt de nieuwste images op en herstart enkel wat veranderd is.
-      cd /opt/stepire || exit 1
-      docker compose -f docker-compose.prod.yml pull -q
-      docker compose -f docker-compose.prod.yml up -d --remove-orphans
-      docker image prune -f > /dev/null
   - path: /etc/cron.d/stepire-update
     permissions: "0644"
     content: |
@@ -50,6 +42,10 @@ write_files:
 
       curl -fsSL "$RAW/docker-compose.prod.yml" -o docker-compose.prod.yml
       curl -fsSL "$RAW/Caddyfile" -o Caddyfile
+      # update.sh draait elke 5 minuten (zie /etc/cron.d/stepire-update) en ververst daarbij ook
+      # de serverbestanden en zichzelf.
+      curl -fsSL "$RAW/update.sh" -o update.sh
+      chmod 755 update.sh
 
       # Geheimen: één keer willekeurig aanmaken, daarna nooit meer overschrijven.
       if [ ! -f .env ]; then
