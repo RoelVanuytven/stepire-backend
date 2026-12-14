@@ -1,0 +1,42 @@
+package be.stepire.mapservice;
+
+import be.stepire.mapservice.repository.DistrictRepository;
+import be.stepire.mapservice.repository.MunicipalityRepository;
+import be.stepire.mapservice.repository.StreetRepository;
+import be.stepire.mapservice.service.OverpassClient;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * Basis voor alle integratietests: start de hele service met een echte MySQL in een container
+ * (Testcontainers). Heeft Docker nodig; draait met {@code mvn verify}.
+ *
+ * <p>Het automatisch inladen staat uit en Overpass is nagemaakt: een test gaat nooit het internet
+ * op. Elke test begint met een lege databank.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+@TestPropertySource(properties = "stepire.map.load-on-startup=false")
+public abstract class AbstractIT {
+
+  @Autowired protected MockMvc mockMvc;
+  @Autowired protected MunicipalityRepository municipalityRepository;
+  @Autowired protected DistrictRepository districtRepository;
+  @Autowired protected StreetRepository streetRepository;
+
+  @MockitoBean protected OverpassClient overpassClient;
+
+  @BeforeEach
+  void emptyDatabase() {
+    streetRepository.deleteAll();
+    districtRepository.deleteAll();
+    municipalityRepository.deleteAll();
+  }
+}

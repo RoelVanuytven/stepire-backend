@@ -1,0 +1,26 @@
+package be.stepire.mapservice.dto;
+
+import com.fasterxml.jackson.annotation.JsonRawValue;
+
+/**
+ * Een straat zoals de app ze krijgt.
+ *
+ * <p>{@code lines} staat al als JSON in de databank en gaat ongewijzigd in het antwoord ({@link
+ * JsonRawValue}): zo hoeven we niet duizenden punten te ontleden en weer op te bouwen.
+ *
+ * @param streetId publieke sleutel
+ * @param name straatnaam
+ * @param districtId sleutel van de deelgemeente
+ * @param lengthMeters lengte in meter
+ * @param lines lijst van lijnen; elke lijn is een lijst [lon, lat]-punten
+ * @param ownerName naam van de eigenaar, of null als de straat nog vrij is (vanaf fase 4)
+ * @param ownerColor kleur van de eigenaar als #RRGGBB, of null
+ */
+public record StreetResponse(
+    String streetId,
+    String name,
+    String districtId,
+    int lengthMeters,
+    @JsonRawValue String lines,
+    String ownerName,
+    String ownerColor) {}

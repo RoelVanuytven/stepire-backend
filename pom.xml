@@ -19,6 +19,7 @@
 	<modules>
 		<module>api-gateway</module>
 		<module>auth-service</module>
+		<module>map-service</module>
 	</modules>
 
 	<properties>

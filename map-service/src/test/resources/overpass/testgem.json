@@ -1,0 +1,460 @@
+{
+ "version": 0.6,
+ "generator": "Overpass API (nagemaakt voor tests)",
+ "elements": [
+  {
+   "type": "relation",
+   "id": 100,
+   "tags": {
+    "boundary": "administrative",
+    "admin_level": "8",
+    "name": "Testgem",
+    "type": "boundary",
+    "ref:INS": "99999"
+   },
+   "members": [
+    {
+     "type": "way",
+     "ref": 1000,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.1,
+       "lon": 5.0
+      },
+      {
+       "lat": 51.1,
+       "lon": 5.2
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1001,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.1,
+       "lon": 5.2
+      },
+      {
+       "lat": 51.2,
+       "lon": 5.2
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1002,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.2,
+       "lon": 5.2
+      },
+      {
+       "lat": 51.2,
+       "lon": 5.0
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1003,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.2,
+       "lon": 5.0
+      },
+      {
+       "lat": 51.1,
+       "lon": 5.0
+      }
+     ]
+    },
+    {
+     "type": "node",
+     "ref": 1,
+     "role": "admin_centre",
+     "lat": 51.1,
+     "lon": 5.0
+    }
+   ]
+  },
+  {
+   "type": "relation",
+   "id": 101,
+   "tags": {
+    "boundary": "administrative",
+    "admin_level": "9",
+    "name": "Westdorp",
+    "type": "boundary"
+   },
+   "members": [
+    {
+     "type": "way",
+     "ref": 1010,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.1,
+       "lon": 5.0
+      },
+      {
+       "lat": 51.1,
+       "lon": 5.1
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1011,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.1,
+       "lon": 5.1
+      },
+      {
+       "lat": 51.2,
+       "lon": 5.1
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1012,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.2,
+       "lon": 5.1
+      },
+      {
+       "lat": 51.2,
+       "lon": 5.0
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1013,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.2,
+       "lon": 5.0
+      },
+      {
+       "lat": 51.1,
+       "lon": 5.0
+      }
+     ]
+    },
+    {
+     "type": "node",
+     "ref": 1,
+     "role": "admin_centre",
+     "lat": 51.1,
+     "lon": 5.0
+    }
+   ]
+  },
+  {
+   "type": "relation",
+   "id": 102,
+   "tags": {
+    "boundary": "administrative",
+    "admin_level": "9",
+    "name": "Oostdorp",
+    "type": "boundary"
+   },
+   "members": [
+    {
+     "type": "way",
+     "ref": 1020,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.1,
+       "lon": 5.1
+      },
+      {
+       "lat": 51.1,
+       "lon": 5.2
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1021,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.1,
+       "lon": 5.2
+      },
+      {
+       "lat": 51.2,
+       "lon": 5.2
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1022,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.2,
+       "lon": 5.2
+      },
+      {
+       "lat": 51.2,
+       "lon": 5.1
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1023,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.2,
+       "lon": 5.1
+      },
+      {
+       "lat": 51.1,
+       "lon": 5.1
+      }
+     ]
+    },
+    {
+     "type": "node",
+     "ref": 1,
+     "role": "admin_centre",
+     "lat": 51.1,
+     "lon": 5.1
+    }
+   ]
+  },
+  {
+   "type": "relation",
+   "id": 103,
+   "tags": {
+    "boundary": "administrative",
+    "admin_level": "9",
+    "name": "Buurdorp",
+    "type": "boundary"
+   },
+   "members": [
+    {
+     "type": "way",
+     "ref": 1030,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.1,
+       "lon": 5.3
+      },
+      {
+       "lat": 51.1,
+       "lon": 5.4
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1031,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.1,
+       "lon": 5.4
+      },
+      {
+       "lat": 51.2,
+       "lon": 5.4
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1032,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.2,
+       "lon": 5.4
+      },
+      {
+       "lat": 51.2,
+       "lon": 5.3
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 1033,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 51.2,
+       "lon": 5.3
+      },
+      {
+       "lat": 51.1,
+       "lon": 5.3
+      }
+     ]
+    },
+    {
+     "type": "node",
+     "ref": 1,
+     "role": "admin_centre",
+     "lat": 51.1,
+     "lon": 5.3
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 1,
+   "tags": {
+    "highway": "residential",
+    "name": "Kerkstraat"
+   },
+   "geometry": [
+    {
+     "lat": 51.15,
+     "lon": 5.02
+    },
+    {
+     "lat": 51.15,
+     "lon": 5.03
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 2,
+   "tags": {
+    "highway": "residential",
+    "name": "Kerkstraat"
+   },
+   "geometry": [
+    {
+     "lat": 51.15,
+     "lon": 5.03
+    },
+    {
+     "lat": 51.16,
+     "lon": 5.03
+    },
+    {
+     "lat": 51.16,
+     "lon": 5.04
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 3,
+   "tags": {
+    "highway": "residential",
+    "name": "Kerkstraat"
+   },
+   "geometry": [
+    {
+     "lat": 51.15,
+     "lon": 5.15
+    },
+    {
+     "lat": 51.15,
+     "lon": 5.16
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 4,
+   "tags": {
+    "highway": "residential",
+    "name": "Molenweg"
+   },
+   "geometry": [
+    {
+     "lat": 51.12,
+     "lon": 5.09
+    },
+    {
+     "lat": 51.12,
+     "lon": 5.11
+    },
+    {
+     "lat": 51.12,
+     "lon": 5.13
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 5,
+   "tags": {
+    "highway": "residential",
+    "name": "Verre Baan"
+   },
+   "geometry": [
+    {
+     "lat": 51.15,
+     "lon": 5.5
+    },
+    {
+     "lat": 51.15,
+     "lon": 5.51
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 6,
+   "tags": {
+    "highway": "residential"
+   },
+   "geometry": [
+    {
+     "lat": 51.11,
+     "lon": 5.05
+    },
+    {
+     "lat": 51.11,
+     "lon": 5.06
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 7,
+   "tags": {
+    "highway": "residential",
+    "name": "Sint-Jozefslaan"
+   },
+   "geometry": [
+    {
+     "lat": 51.18,
+     "lon": 5.199
+    },
+    {
+     "lat": 51.18,
+     "lon": 5.21
+    },
+    {
+     "lat": 51.18,
+     "lon": 5.25
+    }
+   ]
+  }
+ ]
+}
