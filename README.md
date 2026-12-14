@@ -1,0 +1,133 @@
+# Stepire – backend
+
+**Wandel. Verover. Regeer.** Stepire is een strategiespel op de echte kaart: je speelt door te
+wandelen. Elke straat waar je door wandelt levert punten op; wie de meeste punten in een straat
+heeft, kleurt ze in zijn kleur.
+
+Dit is de backend: Java Spring Boot-microservices achter één Spring Cloud Gateway. De Flutter-app
+staat in [stepire-app](https://github.com/RoelVanuytven/stepire-app) en spreekt enkel de gateway
+aan.
+
+Groepsproject voor *Advanced Programming Topics & Mobile Development* (Thomas More).
+
+## Schema
+
+```text
+Flutter-app
+    |
+    v
+api-gateway :8083   (enige ingang, later: token controleren + rate limiting)
+    |
+    |-- /auth/**      --> auth-service    :8081 --> MySQL  (accounts, tokens)
+    |-- /map/**       --> map-service            --> MySQL  (straten, gemeenten)      [plakje 3]
+    |-- /walks/**     --> walk-service           --> MongoDB (GPS-sporen)             [plakje 4]
+    |-- /players/**,
+    |   /rankings/**  --> score-service          --> MySQL + Redis (punten, rankings) [plakje 4-5]
+    |-- /weather/**   --> weather-service        --> Redis (cache)                    [plakje 5]
+    `-- /groups/**    --> group-service          --> MySQL  (groepen)                 [plakje 5]
+```
+
+## Services
+
+| Service | Poort | Databank | Taak | Status |
+|---------|-------|----------|------|--------|
+| api-gateway | 8083 | – | Enige ingang, routes naar de services | draait |
+| auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth) | skelet |
+| map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel | gepland |
+| walk-service | 8084 | MongoDB | GPS-sporen van wandelingen | gepland |
+| score-service | 8085 | MySQL + Redis | Punten, eigenaar per straat, rankings | gepland |
+| weather-service | 8086 | Redis | Weerbonus (LibreWXR, MET Norway + reserves) | gepland |
+| group-service | 8087 | MySQL | Groepen | gepland |
+
+Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
+
+## Snel starten
+
+Nodig: JDK 21, Docker met Compose v2.
+
+```bash
+git clone https://github.com/RoelVanuytven/stepire-backend.git
+cd stepire-backend
+./scripts/setup.sh          # maakt .env aan en bouwt de jars
+docker compose up -d --build
+curl http://localhost:8083/auth/status
+```
+
+Verwacht antwoord: `{"service":"auth-service","version":"0.0.1-SNAPSHOT","time":"..."}`
+
+Op Windows zonder `make` of bash: voer in de hoofdmap `mvnw.cmd -DskipTests package` uit,
+kopieer `.env.example` naar `.env` en start daarna `docker compose up -d --build`.
+
+### Mock-server
+
+Wil je de app bouwen tegen endpoints die nog niet bestaan?
+
+```bash
+docker compose --profile mock up api-mock    # nagemaakte API op http://localhost:4010
+```
+
+## Omgevingsvariabelen
+
+Alle variabelen staan met uitleg in [`.env.example`](.env.example). Geheimen komen nooit in Git.
+
+| Variabele | Waar | Standaard | Uitleg |
+|-----------|------|-----------|--------|
+| `MYSQL_ROOT_PASSWORD` | Compose | – (verplicht) | Wachtwoord van MySQL |
+| `DOCKER_USER` | Compose, Actions | roelvanuytven | Docker Hub-gebruiker van de images |
+| `MYSQL_DB_HOST`, `MYSQL_DB_PORT`, `MYSQL_DB_USERNAME`, `MYSQL_DB_PASSWORD` | auth-service | localhost, 3306, root, leeg | Verbinding met MySQL |
+| `AUTH_SERVICE_BASEURL` | api-gateway | localhost:8081 | Adres van de auth-service |
+
+## Commando's
+
+| Doel | Commando |
+|------|----------|
+| Alles bouwen | `make build` |
+| Unit tests | `make test` |
+| Unit- en integratietests (Docker nodig) | `make verify` |
+| Opmaak en regels controleren | `make lint` |
+| Code automatisch opmaken | `make format` |
+| Starten / stoppen | `make up` / `make down` |
+
+## Structuur van een service
+
+Elke service heeft dezelfde lagen. Een verzoek loopt altijd controller → service → repository.
+
+```text
+auth-service/src/main/java/be/stepire/authservice/
+  controller/   enkel HTTP: verzoek ontvangen, service aanroepen
+  service/      alle logica
+  repository/   enkel data
+  model/        entities (gaan nooit naar buiten)
+  dto/          ...Request en ...Response
+  mapper/       entity <-> DTO
+  config/       Spring-configuratie
+  exception/    eigen fouten + centrale foutafhandeling
+```
+
+Regels: geen logica in controllers, nooit entities teruggeven, één klasse per bestand, hoogstens
+250 regels per bestand (Checkstyle bewaakt dit).
+
+## Testen
+
+- **Unit tests** (`*UnitTest`): logica zonder Spring of databank; draaien met `mvn test`.
+- **Integratietests** (`*IT`): de hele service met een echte databank in een container
+  (Testcontainers); draaien met `mvn verify`.
+
+## CI/CD
+
+[`main-flow.yml`](.github/workflows/main-flow.yml) draait bij elke pull request en bij elke push
+naar `main`: lint, bouwen, alle tests en een Docker-image per service. Op `main` gaan de images
+naar Docker Hub (secrets `DOCKER_USER` en `DOCKER_PASSWORD`).
+
+## Uitbreidingen (extra's van de opdracht)
+
+Gepland: eigen auth-service (2.3), rate limiting op de gateway (2.5), Kubernetes-manifesten
+(2.2) met ClusterIP en NodePort (2.2.2), Prometheus (2.2.1) en Grafana (2.2.1.1).
+
+## Meewerken
+
+Zie [CONTRIBUTING.md](CONTRIBUTING.md). Voor AI-agents: [AGENTS.md](AGENTS.md).
+
+## Licentie
+
+[MIT](LICENSE)
