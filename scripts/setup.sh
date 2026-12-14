@@ -5,7 +5,10 @@ cd "$(dirname "$0")/.."
 
 if [ ! -f .env ]; then
   cp .env.example .env
-  echo ".env aangemaakt: pas MYSQL_ROOT_PASSWORD aan."
+  # Elk toestel krijgt zijn eigen willekeurige JWT-geheim; het komt nooit in Git.
+  secret="$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')"
+  sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=${secret}|" .env && rm -f .env.bak
+  echo ".env aangemaakt met een eigen JWT_SECRET: pas MYSQL_ROOT_PASSWORD aan."
 fi
 
 echo "Bouwen van alle services"
