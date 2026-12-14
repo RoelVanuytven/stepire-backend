@@ -154,6 +154,9 @@ de ARM-server draaien.
 
 ## Online (Oracle Cloud Always Free)
 
+De backend staat online op **<https://158-101-210-174.sslip.io>** (probeer
+[`/auth/status`](https://158-101-210-174.sslip.io/auth/status)).
+
 De backend draait op een gratis ARM-VM met Docker Compose, achter Caddy met HTTPS. De server
 haalt zelf elke 5 minuten de nieuwste images op. Alles staat in [`deploy/`](deploy/README.md).
 

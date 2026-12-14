@@ -10,6 +10,8 @@ staat in deze map.
 | `docker-compose.prod.yml` | De containers op de server: MySQL, auth-service, gateway, Caddy |
 | `Caddyfile` | HTTPS en doorsturen naar de gateway |
 
+Huidige server: `https://158-101-210-174.sslip.io` (regio Amsterdam, 1 OCPU, 6 GB).
+
 ## Hoe het werkt
 
 ```text
