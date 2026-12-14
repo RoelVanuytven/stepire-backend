@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: score-service
+  # Eigen databank (stepire_score); mag in dezelfde MySQL-server staan als die van de andere services.
+  datasource:
+    url: jdbc:mysql://${MYSQL_DB_HOST:localhost}:${MYSQL_DB_PORT:3306}/${MYSQL_DB_NAME:stepire_score}?createDatabaseIfNotExist=true
+    username: ${MYSQL_DB_USERNAME:root}
+    password: ${MYSQL_DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+server:
+  port: 8085
+
+stepire:
+  score:
+    # Andere services (intern, niet via de gateway).
+    map-service-url: http://${MAP_SERVICE_BASEURL:localhost:8082}
+    auth-service-url: http://${AUTH_SERVICE_BASEURL:localhost:8081}
+    timeout: PT10S
+    # De spelregels. Aanpassen kan hier, zonder de code te wijzigen.
+    rules:
+      meters-per-point: 10          # 1 punt per 10 meter
+      full-street-ratio: 0.9        # vanaf 90% van de straat bewandeld ...
+      full-street-bonus: 1.25       # ... krijg je 25% extra
+      first-time-multiplier: 2      # eerste keer in een straat: dubbel
+      daily-passes: 2               # per dag hoogstens 2 x de lengte van een straat
+      max-accuracy-meters: 25       # minder nauwkeurige GPS-punten tellen niet
+      max-speed-kmh: 12             # sneller dan 12 km/u telt niet
+      max-jump-meters: 100          # een sprong van meer dan 100 m telt niet
+      match-distance-meters: 20     # een GPS-punt hoort bij een straat binnen 20 m
+      sample-meters: 5              # om de 5 m langs het spoor kijken welke straat het is
+      bucket-meters: 10             # een straat in stukjes van 10 m voor "volledig bewandeld"
+      time-zone: Europe/Brussels    # wat "per dag" betekent
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

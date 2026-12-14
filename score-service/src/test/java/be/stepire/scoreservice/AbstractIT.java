@@ -1,0 +1,44 @@
+package be.stepire.scoreservice;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+import be.stepire.scoreservice.repository.ScoredWalkRepository;
+import be.stepire.scoreservice.repository.StreetOwnerRepository;
+import be.stepire.scoreservice.repository.StreetScoreRepository;
+import be.stepire.scoreservice.service.MapClient;
+import be.stepire.scoreservice.service.PlayerClient;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * Basis voor alle integratietests: de hele service met een echte MySQL in een container. De
+ * map-service (straten) en de auth-service (namen) zijn nagemaakt; de straten komen uit {@link
+ * TestStreets}. Elke test begint met een lege databank.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+public abstract class AbstractIT {
+
+  @Autowired protected MockMvc mockMvc;
+  @Autowired protected StreetScoreRepository scoreRepository;
+  @Autowired protected StreetOwnerRepository ownerRepository;
+  @Autowired protected ScoredWalkRepository scoredWalkRepository;
+
+  @MockitoBean protected MapClient mapClient;
+  @MockitoBean protected PlayerClient playerClient;
+
+  @BeforeEach
+  void emptyDatabaseAndKnownStreets() {
+    scoreRepository.deleteAll();
+    ownerRepository.deleteAll();
+    scoredWalkRepository.deleteAll();
+    when(mapClient.streetsAround(any())).thenReturn(TestStreets.all());
+  }
+}

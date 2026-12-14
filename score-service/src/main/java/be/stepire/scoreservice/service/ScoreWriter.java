@@ -1,0 +1,101 @@
+package be.stepire.scoreservice.service;
+
+import be.stepire.scoreservice.config.ScoreRules;
+import be.stepire.scoreservice.dto.ScoreWalkRequest;
+import be.stepire.scoreservice.dto.ScoreWalkResponse;
+import be.stepire.scoreservice.dto.StreetPoints;
+import be.stepire.scoreservice.dto.StreetResultResponse;
+import be.stepire.scoreservice.dto.StreetWalk;
+import be.stepire.scoreservice.model.ScoredWalk;
+import be.stepire.scoreservice.model.StreetScore;
+import be.stepire.scoreservice.repository.ScoredWalkRepository;
+import be.stepire.scoreservice.repository.StreetScoreRepository;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Schrijft de punten van één wandeling weg: per straat de punten, het budget van vandaag en de
+ * nieuwe eigenaar. Alles in één transactie: lukt één straat niet, dan telt niets.
+ */
+@Service
+@RequiredArgsConstructor
+public class ScoreWriter {
+
+  private final StreetScoreRepository scoreRepository;
+  private final ScoredWalkRepository scoredWalkRepository;
+  private final PointsCalculator pointsCalculator;
+  private final OwnershipService ownershipService;
+  private final ScoreRules rules;
+  private final JsonMapper jsonMapper;
+  private final Clock clock;
+
+  /**
+   * Telt de punten en bewaart het resultaat.
+   *
+   * @param request de wandeling
+   * @param distanceMeters afstand die meetelt
+   * @param streetWalks wat de wandeling in elke straat deed
+   * @return het resultaat
+   */
+  @Transactional
+  public ScoreWalkResponse write(
+      ScoreWalkRequest request, double distanceMeters, List<StreetWalk> streetWalks) {
+    LocalDate day = request.startedAt().atZone(rules.zone()).toLocalDate();
+    List<StreetResultResponse> results = new ArrayList<>();
+    for (StreetWalk walk : streetWalks) {
+      writeStreet(request, day, walk).ifPresent(results::add);
+    }
+    results.sort(Comparator.comparingInt(StreetResultResponse::points).reversed());
+    int total = results.stream().mapToInt(StreetResultResponse::points).sum();
+    ScoreWalkResponse response =
+        new ScoreWalkResponse((int) Math.round(distanceMeters), total, results);
+    scoredWalkRepository.save(
+        ScoredWalk.builder()
+            .walkId(request.walkId())
+            .playerId(request.playerId())
+            .resultJson(jsonMapper.writeValueAsString(response))
+            .scoredAt(clock.instant())
+            .build());
+    return response;
+  }
+
+  private Optional<StreetResultResponse> writeStreet(
+      ScoreWalkRequest request, LocalDate day, StreetWalk walk) {
+    String streetId = walk.street().streetId();
+    int length = walk.street().lengthMeters();
+    StreetScore score =
+        scoreRepository.findByPlayerIdAndStreetId(request.playerId(), streetId).orElse(null);
+    boolean firstTime = score == null;
+    int metersToday = score != null && day.equals(score.getPassDate()) ? score.getMetersToday() : 0;
+    StreetPoints points =
+        pointsCalculator.calculate(
+            walk.walkedMeters(), length, walk.coverage(), firstTime, metersToday);
+    if (points.points() == 0) {
+      return Optional.empty();
+    }
+    Optional<String> ownerBefore = ownershipService.ownerOf(streetId);
+    if (score == null) {
+      score = StreetScore.builder().playerId(request.playerId()).streetId(streetId).build();
+    }
+    score.setPoints(score.getPoints() + points.points());
+    score.setReachedAt(request.endedAt());
+    score.setPassDate(day);
+    score.setMetersToday(metersToday + points.countedMeters());
+    score.setLengthMeters(length);
+    scoreRepository.save(score);
+    Optional<String> ownerAfter = ownershipService.recompute(streetId, length, clock.instant());
+    boolean conquered =
+        !ownerBefore.equals(Optional.of(request.playerId()))
+            && ownerAfter.equals(Optional.of(request.playerId()));
+    return Optional.of(
+        new StreetResultResponse(streetId, walk.street().name(), points.points(), conquered));
+  }
+}
