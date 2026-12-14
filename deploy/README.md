@@ -5,6 +5,7 @@ staat in deze map.
 
 | Bestand | Wat |
 |---------|-----|
+| `oracle-create.sh` | Maakt netwerk, firewall en VM aan vanuit de Cloud Shell van Oracle |
 | `cloud-init.yaml` | Zet een nieuwe VM volledig op (Docker, firewall, geheimen, starten, updates) |
 | `docker-compose.prod.yml` | De containers op de server: MySQL, auth-service, gateway, Caddy |
 | `Caddyfile` | HTTPS en doorsturen naar de gateway |
@@ -25,16 +26,26 @@ internet ──443──> Caddy (HTTPS, Let's Encrypt) ──> api-gateway ─�
 
 ## Nieuwe server opzetten
 
-1. Oracle Cloud Console > Compute > Instances > **Create instance**.
-2. Image: **Ubuntu 24.04**; shape: **VM.Standard.A1.Flex** (Ampere, 1 OCPU, 6 GB is ruim genoeg).
-3. Netwerk: nieuw VCN met publiek subnet, **Assign a public IPv4 address** aan.
-4. SSH-sleutel: laat Oracle er een maken en bewaar de private sleutel (enkel nodig om later zelf
-   op de server te kijken).
-5. Advanced options > Management > **Initialization script**: plak de inhoud van
-   `cloud-init.yaml`.
-6. Na het aanmaken: Networking > Virtual cloud networks > het VCN > Security Lists > Default
-   Security List > **Add Ingress Rules**: bron `0.0.0.0/0`, TCP, poorten `80` en `443`.
-7. Wacht ±5 minuten en test: `curl https://<ip-met-streepjes>.sslip.io/auth/status`.
+1. Log in op de Oracle Cloud Console en open de **Cloud Shell** (icoon `>_` rechtsboven).
+2. Plak deze regel en druk Enter:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/RoelVanuytven/stepire-backend/main/deploy/oracle-create.sh | bash
+   ```
+
+3. Het script (`oracle-create.sh`) maakt het netwerk, zet poort 80 en 443 open, maakt de VM
+   (Ubuntu 24.04, ARM, 1 OCPU, 6 GB) en geeft haar `cloud-init.yaml` mee. Op het einde toont het
+   het adres, bv. `https://130-61-1-2.sslip.io`.
+4. Wacht ±5 minuten en test: `curl https://<ip-met-streepjes>.sslip.io/auth/status`.
+
+Meldt het script *Geen vrije capaciteit*, dan is de gratis ARM-capaciteit van de regio even op.
+Het script probeert zelf elke minuut opnieuw; je mag het ook later opnieuw starten (wat al
+bestaat, wordt hergebruikt).
+
+Liever met de hand? Compute > Instances > Create instance: image Ubuntu 24.04, shape
+VM.Standard.A1.Flex, publiek IPv4-adres, en bij Advanced options > Management de inhoud van
+`cloud-init.yaml` plakken. Zet daarna in de Default Security List van het VCN poort 80 en 443
+open (bron `0.0.0.0/0`, TCP).
 
 ## Nakijken op de server (optioneel, via SSH)
 
