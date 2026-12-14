@@ -1,14 +1,28 @@
+# Eén gegroepeerde pull request per ecosysteem per week, zodat er geen stortvloed aan PR's komt.
 version: 2
 updates:
   - package-ecosystem: maven
     directory: /
     schedule:
       interval: weekly
+    groups:
+      maven:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: docker
     directories: ["/api-gateway", "/auth-service"]
     schedule:
       interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]
+    # We blijven bewust op Java 21 (LTS): geen sprong naar een nieuwe hoofdversie.
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]

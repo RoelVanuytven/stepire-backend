@@ -76,6 +76,7 @@ Alle variabelen staan met uitleg in [`.env.example`](.env.example). Geheimen kom
 | `DOCKER_USER` | Compose, Actions | roelvanuytven | Docker Hub-gebruiker van de images |
 | `MYSQL_DB_HOST`, `MYSQL_DB_PORT`, `MYSQL_DB_USERNAME`, `MYSQL_DB_PASSWORD` | auth-service | localhost, 3306, root, leeg | Verbinding met MySQL |
 | `AUTH_SERVICE_BASEURL` | api-gateway | localhost:8081 | Adres van de auth-service |
+| `CORS_ALLOWED_ORIGINS` | api-gateway | `http://localhost:*`, `http://127.0.0.1:*` | Webadressen die de gateway mogen aanroepen (web-versie van de app) |
 
 ## Commando's
 
