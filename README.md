@@ -16,13 +16,13 @@ Groepsproject voor *Advanced Programming Topics & Mobile Development* (Thomas Mo
 Flutter-app
     |
     v
-api-gateway :8083   (enige ingang, later: token controleren + rate limiting)
+api-gateway :8083   (enige ingang: controleert het token; later ook rate limiting)
     |
-    |-- /auth/**      --> auth-service    :8081 --> MySQL  (accounts, tokens)
+    |-- /auth/**,
+    |   /players/me   --> auth-service    :8081 --> MySQL  (accounts, tokens, profiel)
     |-- /map/**       --> map-service            --> MySQL  (straten, gemeenten)      [plakje 3]
     |-- /walks/**     --> walk-service           --> MongoDB (GPS-sporen)             [plakje 4]
-    |-- /players/**,
-    |   /rankings/**  --> score-service          --> MySQL + Redis (punten, rankings) [plakje 4-5]
+    |-- /rankings/**  --> score-service          --> MySQL + Redis (punten, rankings) [plakje 4-5]
     |-- /weather/**   --> weather-service        --> Redis (cache)                    [plakje 5]
     `-- /groups/**    --> group-service          --> MySQL  (groepen)                 [plakje 5]
 ```
@@ -31,8 +31,8 @@ api-gateway :8083   (enige ingang, later: token controleren + rate limiting)
 
 | Service | Poort | Databank | Taak | Status |
 |---------|-------|----------|------|--------|
-| api-gateway | 8083 | – | Enige ingang, routes naar de services | draait |
-| auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth) | skelet |
+| api-gateway | 8083 | – | Enige ingang, controleert tokens, routes naar de services | draait |
+| auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth), eigen profiel | draait |
 | map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel | gepland |
 | walk-service | 8084 | MongoDB | GPS-sporen van wandelingen | gepland |
 | score-service | 8085 | MySQL + Redis | Punten, eigenaar per straat, rankings | gepland |
@@ -41,6 +41,33 @@ api-gateway :8083   (enige ingang, later: token controleren + rate limiting)
 
 Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 
+## Endpoints (via de gateway)
+
+| Methode | Pad | Token nodig | Wat |
+|---------|-----|-------------|-----|
+| GET | `/auth/status` | nee | Draait de auth-service? |
+| POST | `/auth/register` | nee | Account aanmaken; geeft token + profiel |
+| POST | `/auth/login` | nee | Inloggen; geeft token + profiel |
+| GET | `/players/me` | ja | Eigen profiel |
+| PUT | `/players/me` | ja | Spelersnaam of kleur aanpassen |
+| DELETE | `/players/me` | ja | Eigen account verwijderen |
+
+### Hoe inloggen werkt
+
+1. De app stuurt e-mailadres en wachtwoord naar `/auth/login`. De auth-service vergelijkt het
+   wachtwoord met de BCrypt-hash en geeft een JWT terug (HS256, 30 dagen geldig).
+2. De app stuurt dat token mee bij elk verzoek: `Authorization: Bearer <token>`.
+3. De gateway controleert handtekening en vervaldatum. Klopt het niet: 401. Klopt het wel: de
+   gateway zet de header `X-Player-Id` (uit het token) en stuurt het verzoek door.
+4. De services vertrouwen `X-Player-Id`. Een header die van buiten komt, gooit de gateway weg.
+   De services zelf zijn daarom enkel via de gateway bereikbaar.
+
+```bash
+curl -X POST http://localhost:8083/auth/register -H "Content-Type: application/json" \
+  -d '{"playerName":"StapGraaf42","email":"stap@example.com","password":"wandelen123","isThirteenOrOlder":true}'
+curl http://localhost:8083/players/me -H "Authorization: Bearer <token>"
+```
+
 ## Snel starten
 
 Nodig: JDK 21, Docker met Compose v2.
@@ -48,7 +75,7 @@ Nodig: JDK 21, Docker met Compose v2.
 ```bash
 git clone https://github.com/RoelVanuytven/stepire-backend.git
 cd stepire-backend
-./scripts/setup.sh          # maakt .env aan en bouwt de jars
+./scripts/setup.sh          # maakt .env aan (met eigen JWT_SECRET) en bouwt de jars
 docker compose up -d --build
 curl http://localhost:8083/auth/status
 ```
@@ -56,7 +83,8 @@ curl http://localhost:8083/auth/status
 Verwacht antwoord: `{"service":"auth-service","version":"0.0.1-SNAPSHOT","time":"..."}`
 
 Op Windows zonder `make` of bash: voer in de hoofdmap `mvnw.cmd -DskipTests package` uit,
-kopieer `.env.example` naar `.env` en start daarna `docker compose up -d --build`.
+kopieer `.env.example` naar `.env`, vul bij `JWT_SECRET` een eigen tekst van minstens 32 tekens in
+en start daarna `docker compose up -d --build`.
 
 ### Mock-server
 

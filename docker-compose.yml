@@ -53,6 +53,7 @@ services:
       - "8083:8083"
     environment:
       AUTH_SERVICE_BASEURL: auth-service:8081
+      JWT_SECRET: ${JWT_SECRET:?Zet JWT_SECRET in .env (minstens 32 tekens)}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*}
 
   # Nagemaakte API op basis van het OpenAPI-contract, zodat de app kan bouwen
