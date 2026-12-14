@@ -1,0 +1,75 @@
+package be.stepire.authservice.service;
+
+import be.stepire.authservice.dto.PlayerTotals;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+/**
+ * Praat met de score- en de walk-service over de spelgegevens van een speler: zijn rijk en punten,
+ * en alles wissen als zijn account verwijderd wordt.
+ *
+ * <p>Een andere service die niet antwoordt, mag het profiel niet breken: dan tonen we 0, en bij het
+ * wissen schrijven we een waarschuwing in de log.
+ */
+@Slf4j
+@Component
+public class GameDataClient {
+
+  private final RestClient scoreRestClient;
+  private final RestClient walkRestClient;
+
+  /**
+   * Maakt de client.
+   *
+   * @param scoreRestClient client naar de score-service
+   * @param walkRestClient client naar de walk-service
+   */
+  public GameDataClient(
+      @Qualifier("scoreRestClient") RestClient scoreRestClient,
+      @Qualifier("walkRestClient") RestClient walkRestClient) {
+    this.scoreRestClient = scoreRestClient;
+    this.walkRestClient = walkRestClient;
+  }
+
+  /**
+   * Rijk en punten van een speler.
+   *
+   * @param playerId de speler
+   * @return zijn totalen, of 0 als de score-service niet antwoordt
+   */
+  public PlayerTotals totalsOf(String playerId) {
+    try {
+      PlayerTotals totals =
+          scoreRestClient
+              .get()
+              .uri("/api/internal/players/{id}/totals", playerId)
+              .retrieve()
+              .body(PlayerTotals.class);
+      return totals == null ? PlayerTotals.NONE : totals;
+    } catch (RestClientException ex) {
+      log.warn("Totalen van {} niet beschikbaar: {}", playerId, ex.getMessage());
+      return PlayerTotals.NONE;
+    }
+  }
+
+  /**
+   * Wist de wandelingen en de punten van een speler.
+   *
+   * @param playerId de speler
+   */
+  public void deleteAllOf(String playerId) {
+    delete(walkRestClient, "/api/internal/players/{id}/walks", playerId);
+    delete(scoreRestClient, "/api/internal/players/{id}/scores", playerId);
+  }
+
+  private void delete(RestClient client, String uri, String playerId) {
+    try {
+      client.delete().uri(uri, playerId).retrieve().toBodilessEntity();
+    } catch (RestClientException ex) {
+      log.warn("Wissen via {} mislukt voor {}: {}", uri, playerId, ex.getMessage());
+    }
+  }
+}

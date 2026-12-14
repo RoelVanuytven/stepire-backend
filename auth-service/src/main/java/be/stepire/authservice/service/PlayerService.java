@@ -1,12 +1,14 @@
 package be.stepire.authservice.service;
 
 import be.stepire.authservice.dto.PlayerResponse;
+import be.stepire.authservice.dto.PlayerSummaryResponse;
 import be.stepire.authservice.dto.PlayerUpdateRequest;
 import be.stepire.authservice.exception.PlayerAlreadyExistsException;
 import be.stepire.authservice.exception.PlayerNotFoundException;
 import be.stepire.authservice.mapper.PlayerMapper;
 import be.stepire.authservice.model.Player;
 import be.stepire.authservice.repository.PlayerRepository;
+import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,6 +22,7 @@ public class PlayerService {
   private final PlayerRepository playerRepository;
   private final PlayerMapper playerMapper;
   private final PlayerNameValidator playerNameValidator;
+  private final GameDataClient gameDataClient;
 
   /**
    * Haalt het profiel van de ingelogde speler op.
@@ -30,7 +33,7 @@ public class PlayerService {
    */
   @Transactional(readOnly = true)
   public PlayerResponse getProfile(String playerId) {
-    return playerMapper.toResponse(findPlayer(playerId));
+    return playerMapper.toResponse(findPlayer(playerId), gameDataClient.totalsOf(playerId));
   }
 
   /**
@@ -57,11 +60,13 @@ public class PlayerService {
     if (request.color() != null) {
       player.setColor(request.color().toUpperCase(Locale.ROOT));
     }
-    return playerMapper.toResponse(playerRepository.save(player));
+    return playerMapper.toResponse(
+        playerRepository.save(player), gameDataClient.totalsOf(playerId));
   }
 
   /**
-   * Verwijdert het account definitief uit de databank.
+   * Verwijdert het account definitief, samen met de wandelingen en punten van de speler (in de
+   * walk- en de score-service). Zijn straten gaan naar de volgende speler of worden weer vrij.
    *
    * @param playerId sleutel van de speler uit het token
    * @throws PlayerNotFoundException als het account niet meer bestaat
@@ -69,6 +74,20 @@ public class PlayerService {
   @Transactional
   public void deleteAccount(String playerId) {
     playerRepository.delete(findPlayer(playerId));
+    gameDataClient.deleteAllOf(playerId);
+  }
+
+  /**
+   * Naam en kleur van spelers, voor andere services (de kaart toont de kleur van de eigenaar).
+   *
+   * @param playerIds de spelers
+   * @return de gevonden spelers; onbekende ontbreken
+   */
+  @Transactional(readOnly = true)
+  public List<PlayerSummaryResponse> lookup(List<String> playerIds) {
+    return playerRepository.findByPlayerIdIn(playerIds).stream()
+        .map(playerMapper::toSummary)
+        .toList();
   }
 
   private Player findPlayer(String playerId) {

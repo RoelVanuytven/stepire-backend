@@ -46,6 +46,15 @@ spring:
                 - Path=/map/**
               filters:
                 - RewritePath=/map/(?<segment>.*), /api/map/$\{segment}
+            # /walks/** -> /api/walks/** op de walk-service (eigen wandelingen). Token verplicht.
+            - id: walk-service
+              uri: http://${WALK_SERVICE_BASEURL:localhost:8084}
+              predicates:
+                - Path=/walks/**, /walks
+              filters:
+                - RewritePath=/walks(?<segment>/?.*), /api/walks$\{segment}
+            # /api/internal/** heeft bewust GEEN route: die endpoints zijn enkel voor de services
+            # onderling en mogen van buitenaf nooit bereikbaar zijn.
 
 # Tokens: hetzelfde geheim als de auth-service (omgevingsvariabele JWT_SECRET, nooit in Git).
 stepire:

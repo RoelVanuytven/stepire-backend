@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import be.stepire.mapservice.dto.MunicipalityResponse;
+import be.stepire.mapservice.dto.OwnerInfo;
 import be.stepire.mapservice.dto.StreetResponse;
 import be.stepire.mapservice.exception.InvalidBboxException;
 import be.stepire.mapservice.mapper.MunicipalityMapper;
@@ -18,6 +19,7 @@ import be.stepire.mapservice.repository.DistrictRepository;
 import be.stepire.mapservice.repository.MunicipalityRepository;
 import be.stepire.mapservice.repository.StreetRepository;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,6 +33,7 @@ class MapServiceUnitTest {
   @Mock private MunicipalityRepository municipalityRepository;
   @Mock private DistrictRepository districtRepository;
   @Mock private StreetRepository streetRepository;
+  @Mock private OwnerClient ownerClient;
 
   private MapService mapService;
 
@@ -43,7 +46,8 @@ class MapServiceUnitTest {
             streetRepository,
             new BboxParser(),
             new MunicipalityMapper(),
-            new StreetMapper());
+            new StreetMapper(),
+            ownerClient);
   }
 
   @Test
@@ -104,6 +108,37 @@ class MapServiceUnitTest {
     assertEquals("[[[5.10000,51.15000],[5.11000,51.15000]]]", response.lines());
     assertNull(response.ownerName());
     assertNull(response.ownerColor());
+  }
+
+  @Test
+  void testGetStreetsAddsOwnerNameAndColor() {
+    Street street =
+        Street.builder()
+            .streetId("balen-olmen-kerkstraat")
+            .districtId("balen-olmen")
+            .name("Kerkstraat")
+            .geometry("[]")
+            .build();
+    when(streetRepository.findInBounds(5.10, 51.15, 5.12, 51.16)).thenReturn(List.of(street));
+    when(ownerClient.owners(List.of("balen-olmen-kerkstraat")))
+        .thenReturn(
+            Map.of(
+                "balen-olmen-kerkstraat",
+                new OwnerInfo("balen-olmen-kerkstraat", "StapGraaf42", "#C4552D")));
+
+    StreetResponse response = mapService.getStreets("5.10,51.15,5.12,51.16").getFirst();
+
+    assertEquals("StapGraaf42", response.ownerName());
+    assertEquals("#C4552D", response.ownerColor());
+  }
+
+  @Test
+  void testStreetsWithoutOwnersDoesNotAskTheScoreService() {
+    when(streetRepository.findInBounds(5.10, 51.15, 5.12, 51.16)).thenReturn(List.of());
+
+    mapService.getStreetsWithoutOwners("5.10,51.15,5.12,51.16");
+
+    verifyNoInteractions(ownerClient);
   }
 
   @Test

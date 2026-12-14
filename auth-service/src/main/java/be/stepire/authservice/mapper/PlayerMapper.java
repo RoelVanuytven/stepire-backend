@@ -2,6 +2,8 @@ package be.stepire.authservice.mapper;
 
 import be.stepire.authservice.dto.AuthResponse;
 import be.stepire.authservice.dto.PlayerResponse;
+import be.stepire.authservice.dto.PlayerSummaryResponse;
+import be.stepire.authservice.dto.PlayerTotals;
 import be.stepire.authservice.model.Player;
 import org.springframework.stereotype.Component;
 
@@ -10,22 +12,43 @@ import org.springframework.stereotype.Component;
 public class PlayerMapper {
 
   /**
-   * Maakt het profiel voor de app.
-   *
-   * <p>Rijk en punten staan voorlopig op 0: die komen in fase 4 uit de score-service.
+   * Maakt het profiel voor de app, zonder rijk en punten (bv. net na het registreren).
    *
    * @param player de speler uit de databank
    * @return het profiel zonder wachtwoord
    */
   public PlayerResponse toResponse(Player player) {
+    return toResponse(player, PlayerTotals.NONE);
+  }
+
+  /**
+   * Maakt het profiel voor de app, met rijk en punten uit de score-service.
+   *
+   * @param player de speler uit de databank
+   * @param totals rijk en punten (null telt als 0)
+   * @return het profiel zonder wachtwoord
+   */
+  public PlayerResponse toResponse(Player player, PlayerTotals totals) {
+    PlayerTotals known = totals == null ? PlayerTotals.NONE : totals;
     return PlayerResponse.builder()
         .playerId(player.getPlayerId())
         .playerName(player.getPlayerName())
         .email(player.getEmail())
         .color(player.getColor())
-        .empireMeters(0)
-        .points(0)
+        .empireMeters((int) known.empireMeters())
+        .points((int) known.points())
         .build();
+  }
+
+  /**
+   * Wat andere spelers van iemand mogen zien.
+   *
+   * @param player de speler
+   * @return naam en kleur
+   */
+  public PlayerSummaryResponse toSummary(Player player) {
+    return new PlayerSummaryResponse(
+        player.getPlayerId(), player.getPlayerName(), player.getColor());
   }
 
   /**

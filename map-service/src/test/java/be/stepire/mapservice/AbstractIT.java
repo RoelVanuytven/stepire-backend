@@ -4,6 +4,7 @@ import be.stepire.mapservice.repository.DistrictRepository;
 import be.stepire.mapservice.repository.MunicipalityRepository;
 import be.stepire.mapservice.repository.StreetRepository;
 import be.stepire.mapservice.service.OverpassClient;
+import be.stepire.mapservice.service.OwnerClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,6 +33,9 @@ public abstract class AbstractIT {
   @Autowired protected StreetRepository streetRepository;
 
   @MockitoBean protected OverpassClient overpassClient;
+
+  /** De score-service is nagemaakt; zonder afspraak zijn alle straten vrij. */
+  @MockitoBean protected OwnerClient ownerClient;
 
   @BeforeEach
   void emptyDatabase() {

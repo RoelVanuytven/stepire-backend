@@ -34,6 +34,7 @@ class GatewaySecurityIT {
   static void pointRoutesToStub(DynamicPropertyRegistry registry) {
     registry.add("AUTH_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
     registry.add("MAP_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
+    registry.add("WALK_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
   }
 
   @BeforeEach
@@ -133,6 +134,36 @@ class GatewaySecurityIT {
     assertEquals("/api/map/streets", STUB.lastPath());
     assertEquals("bbox=5.10,51.15,5.12,51.16", STUB.lastQuery());
     assertEquals(PLAYER_ID, STUB.lastPlayerId());
+  }
+
+  @Test
+  void testWalksWithTokenAreForwardedToWalkService() {
+    String token = TestTokens.create(TestTokens.SECRET, PLAYER_ID, Instant.now().plusSeconds(3600));
+
+    getWithToken("/walks?sort=points", token).expectStatus().isOk();
+    assertEquals("/api/walks", STUB.lastPath());
+    assertEquals("sort=points", STUB.lastQuery());
+    assertEquals(PLAYER_ID, STUB.lastPlayerId());
+
+    getWithToken("/walks/abc-123", token).expectStatus().isOk();
+    assertEquals("/api/walks/abc-123", STUB.lastPath());
+  }
+
+  @Test
+  void testWalksWithoutTokenReturns401() {
+    webTestClient.get().uri("/walks").exchange().expectStatus().isUnauthorized();
+
+    assertNull(STUB.lastPath());
+  }
+
+  @Test
+  void testInternalPathsAreNeverForwarded() {
+    String token = TestTokens.create(TestTokens.SECRET, PLAYER_ID, Instant.now().plusSeconds(3600));
+
+    getWithToken("/api/internal/players/" + PLAYER_ID + "/totals", token)
+        .expectStatus()
+        .isNotFound();
+    assertNull(STUB.lastPath());
   }
 
   private WebTestClient.ResponseSpec getWithToken(String path, String token) {

@@ -2,13 +2,17 @@ package be.stepire.authservice.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import be.stepire.authservice.AbstractIT;
+import be.stepire.authservice.dto.PlayerTotals;
 import be.stepire.authservice.model.Player;
 import be.stepire.authservice.repository.PlayerRepository;
 import java.time.Instant;
@@ -96,6 +100,32 @@ class PlayerControllerIT extends AbstractIT {
 
     assertTrue(playerRepository.findByPlayerId(PLAYER_ID).isEmpty());
     assertTrue(playerRepository.findByPlayerId(OTHER_ID).isPresent());
+    verify(gameDataClient).deleteAllOf(PLAYER_ID);
+  }
+
+  @Test
+  void testGetMeShowsEmpireAndPointsFromScoreService() throws Exception {
+    when(gameDataClient.totalsOf(PLAYER_ID)).thenReturn(new PlayerTotals(12400, 3210));
+
+    mockMvc
+        .perform(get("/api/players/me").header(PlayerController.PLAYER_ID_HEADER, PLAYER_ID))
+        .andExpect(jsonPath("$.empireMeters").value(12400))
+        .andExpect(jsonPath("$.points").value(3210));
+  }
+
+  @Test
+  void testInternalLookupGivesNameAndColorButNoEmail() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/internal/players/lookup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"playerIds\":[\"" + PLAYER_ID + "\",\"onbekend\"]}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].playerId").value(PLAYER_ID))
+        .andExpect(jsonPath("$[0].playerName").isNotEmpty())
+        .andExpect(jsonPath("$[0].color").isNotEmpty())
+        .andExpect(jsonPath("$[0].email").doesNotExist());
   }
 
   private ResultActions update(String json) throws Exception {
