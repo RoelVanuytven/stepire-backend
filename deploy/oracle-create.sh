@@ -74,7 +74,7 @@ INSTANCE="$(find_id oci compute instance list --compartment-id "$COMPARTMENT" \
 if [ -z "$INSTANCE" ]; then
   ADS="$(oci iam availability-domain list --compartment-id "$COMPARTMENT" --query 'data[].name' --raw-output \
     | tr -d '[]", ' | grep -v '^$')"
-  # Gratis ARM-capaciteit is soms tijdelijk op ("Out of host capacity"): dan proberen we opnieuw.
+  # Lukt het niet meteen (zie hieronder), dan proberen we het vanzelf opnieuw.
   for attempt in $(seq 1 40); do
     for AD in $ADS; do
       if INSTANCE="$(oci compute instance launch --compartment-id "$COMPARTMENT" \
@@ -85,12 +85,15 @@ if [ -z "$INSTANCE" ]; then
         break 2
       fi
       INSTANCE=""
-      if ! grep -qi "capacity" /tmp/stepire-launch.err; then
+      # Twee fouten zijn tijdelijk en lossen zichzelf op: te weinig vrije capaciteit, en
+      # "TooManyRequests" (429), wat Oracle ook geeft bij een account dat nog in opbouw is.
+      if ! grep -qiE "capacity|TooManyRequests|\"status\": 429" /tmp/stepire-launch.err; then
         echo "Aanmaken mislukt:" && cat /tmp/stepire-launch.err && exit 1
       fi
     done
-    echo "   Geen vrije capaciteit (poging $attempt/40). Opnieuw over 60 seconden..."
-    sleep 60
+    echo "   Oracle is nog niet klaar of heeft geen vrije capaciteit (poging $attempt/40)."
+    echo "   Opnieuw over 90 seconden..."
+    sleep 90
   done
 fi
 if [ -z "$INSTANCE" ]; then

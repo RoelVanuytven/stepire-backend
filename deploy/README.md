@@ -38,7 +38,8 @@ internet ──443──> Caddy (HTTPS, Let's Encrypt) ──> api-gateway ─�
    het adres, bv. `https://130-61-1-2.sslip.io`.
 4. Wacht ±5 minuten en test: `curl https://<ip-met-streepjes>.sslip.io/auth/status`.
 
-Meldt het script *Geen vrije capaciteit*, dan is de gratis ARM-capaciteit van de regio even op.
+Meldt het script dat Oracle nog niet klaar is of geen vrije capaciteit heeft, dan is de gratis
+ARM-capaciteit van de regio even op, of het account is nog in opbouw (fout 429 *Too many requests*).
 Het script probeert zelf elke minuut opnieuw; je mag het ook later opnieuw starten (wat al
 bestaat, wordt hergebruikt).
 
