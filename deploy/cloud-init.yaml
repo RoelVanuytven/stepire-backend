@@ -1,0 +1,70 @@
+#cloud-config
+# Stepire-server in één keer opzetten op Oracle Cloud (Ubuntu 24.04, ARM).
+#
+# Plak dit bestand bij het aanmaken van de VM in "Advanced options > Management >
+# Initialization script (cloud-init)". Na een paar minuten draait de backend op
+#   https://<ip-met-streepjes>.sslip.io      bv. https://130-61-1-2.sslip.io
+#
+# Wat dit script doet:
+#   1. Docker en Docker Compose installeren
+#   2. de firewall van de VM openzetten voor poort 80 en 443
+#   3. docker-compose.prod.yml en de Caddyfile ophalen uit de publieke GitHub-repo
+#   4. een .env maken met willekeurige geheimen (die bestaan enkel op de server)
+#   5. alles starten, en elke 5 minuten kijken of er nieuwe images op Docker Hub staan
+#
+# Er staan geen geheimen in dit bestand: het mag in Git.
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - curl
+  - netfilter-persistent
+  - iptables-persistent
+
+write_files:
+  - path: /opt/stepire/update.sh
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      # Haalt de nieuwste images op en herstart enkel wat veranderd is.
+      cd /opt/stepire || exit 1
+      docker compose -f docker-compose.prod.yml pull -q
+      docker compose -f docker-compose.prod.yml up -d --remove-orphans
+      docker image prune -f > /dev/null
+  - path: /etc/cron.d/stepire-update
+    permissions: "0644"
+    content: |
+      */5 * * * * root /opt/stepire/update.sh >> /var/log/stepire-update.log 2>&1
+  - path: /opt/stepire/setup.sh
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      cd /opt/stepire
+      RAW=https://raw.githubusercontent.com/RoelVanuytven/stepire-backend/main/deploy
+
+      # Firewall van de VM: de Ubuntu-images van Oracle laten standaard enkel SSH (22) binnen.
+      iptables -I INPUT 1 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+      iptables -I INPUT 1 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+      netfilter-persistent save
+
+      curl -fsSL "$RAW/docker-compose.prod.yml" -o docker-compose.prod.yml
+      curl -fsSL "$RAW/Caddyfile" -o Caddyfile
+
+      # Geheimen: één keer willekeurig aanmaken, daarna nooit meer overschrijven.
+      if [ ! -f .env ]; then
+        PUBLIC_IP="$(curl -fsS https://api.ipify.org)"
+        {
+          echo "MYSQL_ROOT_PASSWORD=$(head -c 32 /dev/urandom | base64 | tr -d '\n/+=')"
+          echo "JWT_SECRET=$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')"
+          echo "DOCKER_USER=roelvanuytven"
+          echo "SITE_ADDRESS=${PUBLIC_IP//./-}.sslip.io"
+        } > .env
+        chmod 600 .env
+      fi
+
+      systemctl enable --now docker
+      docker compose -f docker-compose.prod.yml up -d
+
+runcmd:
+  - /opt/stepire/setup.sh > /var/log/stepire-setup.log 2>&1

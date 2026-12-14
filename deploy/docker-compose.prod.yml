@@ -1,0 +1,69 @@
+# Stepire op de server (Oracle Cloud Always Free, ARM).
+#
+# Verschillen met docker-compose.yml (lokaal):
+#   - geen build: de images komen van Docker Hub (gebouwd door GitHub Actions)
+#   - enkel Caddy is van buitenaf bereikbaar (poort 80 en 443); MySQL, de auth-service en de
+#     gateway hebben geen open poorten. Zo kan niemand de gateway omzeilen.
+#   - Caddy zorgt voor HTTPS met een gratis certificaat (Let's Encrypt)
+#
+# Starten:  docker compose -f docker-compose.prod.yml up -d
+# De waarden komen uit .env in dezelfde map (aangemaakt door cloud-init.yaml).
+services:
+  mysql-auth:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Zet MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - mysql_auth_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  auth-service:
+    image: ${DOCKER_USER:-roelvanuytven}/stepire-auth-service:latest
+    restart: unless-stopped
+    depends_on:
+      mysql-auth:
+        condition: service_healthy
+    environment:
+      MYSQL_DB_HOST: mysql-auth
+      MYSQL_DB_PORT: 3306
+      MYSQL_DB_USERNAME: root
+      MYSQL_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Zet JWT_SECRET in .env (minstens 32 tekens)}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=50
+
+  api-gateway:
+    image: ${DOCKER_USER:-roelvanuytven}/stepire-api-gateway:latest
+    restart: unless-stopped
+    depends_on:
+      - auth-service
+    environment:
+      AUTH_SERVICE_BASEURL: auth-service:8081
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=50
+
+  # Enige ingang van buitenaf: HTTPS -> gateway
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - api-gateway
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Zet SITE_ADDRESS in .env (bv. 1-2-3-4.sslip.io)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  mysql_auth_data:
+  caddy_data:
+  caddy_config:
