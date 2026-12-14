@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.1.0
+  version: 0.2.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -48,8 +48,18 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AuthResponse" }
-        "400": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
+        "400":
+          description: >
+            Ongeldige invoer (VALIDATION_ERROR), spelersnaam niet toegelaten (INVALID_PLAYER_NAME)
+            of e-mailadres van een ouder ontbreekt (PARENT_EMAIL_REQUIRED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: Spelersnaam of e-mailadres bestaat al (PLAYER_ALREADY_EXISTS)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /auth/login:
     post:
       tags: [auth]
@@ -66,7 +76,12 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AuthResponse" }
-        "401": { $ref: "#/components/responses/Error" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401":
+          description: E-mailadres of wachtwoord klopt niet (INVALID_CREDENTIALS)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /players/me:
     get:
       tags: [players]
@@ -93,12 +108,14 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PlayerResponse" }
         "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
     delete:
       tags: [players]
-      summary: Eigen account verwijderen
+      summary: Eigen account verwijderen (definitief)
       responses:
         "204": { description: Verwijderd }
+        "401": { $ref: "#/components/responses/Error" }
   /map/municipalities:
     get:
       tags: [map]
@@ -360,22 +377,25 @@ components:
       type: object
       required: [token, player]
       properties:
-        token: { type: string, description: JWT voor de Authorization-header }
+        token:
+          type: string
+          description: "JWT (30 dagen geldig) voor de header Authorization: Bearer <token>"
         player: { $ref: "#/components/schemas/PlayerResponse" }
     PlayerResponse:
       type: object
-      required: [playerId, playerName, color, empireMeters, points]
+      required: [playerId, playerName, email, color, empireMeters, points]
       properties:
         playerId: { type: string, format: uuid }
         playerName: { type: string, example: StapGraaf42 }
-        color: { type: string, example: "#C4552D" }
+        email: { type: string, format: email, description: Enkel zichtbaar voor de speler zelf }
+        color: { type: string, pattern: "^#[0-9A-Fa-f]{6}$", example: "#C4552D" }
         empireMeters: { type: integer, description: Lengte van alle straten in jouw kleur, example: 12400 }
         points: { type: integer, example: 3210 }
     PlayerUpdateRequest:
       type: object
       properties:
         playerName: { type: string, minLength: 3, maxLength: 20 }
-        color: { type: string, example: "#8A6A88" }
+        color: { type: string, pattern: "^#[0-9A-Fa-f]{6}$", example: "#8A6A88" }
     MunicipalityResponse:
       type: object
       required: [municipalityId, name, districts]
