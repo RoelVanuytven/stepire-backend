@@ -7,14 +7,16 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Nagemaakte auth-service voor de tests van de gateway: een heel kleine webserver die elk verzoek
- * met 200 beantwoordt en onthoudt welk pad en welke {@code X-Player-Id} hij kreeg.
+ * Nagemaakte service (auth of map) voor de tests van de gateway: een heel kleine webserver die elk
+ * verzoek met 200 beantwoordt en onthoudt welk pad, welke parameters en welke {@code X-Player-Id}
+ * hij kreeg.
  */
 final class DownstreamStub {
 
   private final HttpServer server;
   private volatile String lastPath;
   private volatile String lastPlayerId;
+  private volatile String lastQuery;
 
   DownstreamStub() {
     try {
@@ -26,6 +28,7 @@ final class DownstreamStub {
         "/",
         exchange -> {
           lastPath = exchange.getRequestURI().getPath();
+          lastQuery = exchange.getRequestURI().getQuery();
           lastPlayerId = exchange.getRequestHeaders().getFirst("X-Player-Id");
           byte[] body = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
           exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -49,8 +52,13 @@ final class DownstreamStub {
     return lastPlayerId;
   }
 
+  String lastQuery() {
+    return lastQuery;
+  }
+
   void reset() {
     lastPath = null;
+    lastQuery = null;
     lastPlayerId = null;
   }
 }

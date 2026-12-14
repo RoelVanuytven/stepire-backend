@@ -38,6 +38,14 @@ spring:
                 - Path=/players/**
               filters:
                 - RewritePath=/players/(?<segment>.*), /api/players/$\{segment}
+            # /map/** -> /api/map/** op de map-service (gemeenten en straten). Token verplicht:
+            # enkel /auth/** is open (zie SecurityConfig).
+            - id: map-service
+              uri: http://${MAP_SERVICE_BASEURL:localhost:8082}
+              predicates:
+                - Path=/map/**
+              filters:
+                - RewritePath=/map/(?<segment>.*), /api/map/$\{segment}
 
 # Tokens: hetzelfde geheim als de auth-service (omgevingsvariabele JWT_SECRET, nooit in Git).
 stepire:
