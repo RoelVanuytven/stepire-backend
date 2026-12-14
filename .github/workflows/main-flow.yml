@@ -21,7 +21,7 @@ jobs:
           cache: maven
 
       - name: Set up Node (tooling for the API contract)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
