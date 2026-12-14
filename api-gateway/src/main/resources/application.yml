@@ -26,6 +26,19 @@ spring:
                 - Path=/auth/**
               filters:
                 - RewritePath=/auth/(?<segment>.*), /api/auth/$\{segment}
+            # /players/** -> /api/players/** op de auth-service (profiel). Vanaf fase 4 neemt de
+            # score-service rijk en punten over.
+            - id: auth-service-players
+              uri: http://${AUTH_SERVICE_BASEURL:localhost:8081}
+              predicates:
+                - Path=/players/**
+              filters:
+                - RewritePath=/players/(?<segment>.*), /api/players/$\{segment}
+
+# Tokens: hetzelfde geheim als de auth-service (omgevingsvariabele JWT_SECRET, nooit in Git).
+stepire:
+  jwt:
+    secret: ${JWT_SECRET:}
 
 management:
   endpoints:

@@ -11,7 +11,9 @@ import org.springframework.test.web.reactive.server.WebTestClient;
  * Controleert de CORS-regels van de gateway: een browser stuurt eerst een OPTIONS-verzoek
  * (preflight) en mag pas verder als de gateway het adres van de web-app toelaat.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "stepire.jwt.secret=" + TestTokens.SECRET)
 @AutoConfigureWebTestClient
 class CorsIT {
 
