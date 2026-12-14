@@ -8,7 +8,7 @@ staat in deze map.
 | `oracle-create.sh` | Maakt netwerk, firewall en VM aan vanuit de Cloud Shell van Oracle |
 | `cloud-init.yaml` | Zet een nieuwe VM volledig op (Docker, firewall, geheimen, starten, updates) |
 | `update.sh` | Draait elke 5 minuten op de server: nieuwe serverbestanden en nieuwe images ophalen |
-| `docker-compose.prod.yml` | De containers op de server: MySQL, auth-service, map-service, gateway, Caddy |
+| `docker-compose.prod.yml` | De containers op de server: MySQL, MongoDB, auth-, map-, walk- en score-service, gateway, Caddy |
 | `Caddyfile` | HTTPS en doorsturen naar de gateway |
 
 Huidige server: `https://152-70-59-254.sslip.io` (regio Amsterdam, 1 OCPU, 6 GB).
@@ -16,8 +16,11 @@ Huidige server: `https://152-70-59-254.sslip.io` (regio Amsterdam, 1 OCPU, 6 GB)
 ## Hoe het werkt
 
 ```text
-internet ──443──> Caddy (HTTPS, Let's Encrypt) ──> api-gateway ──┬─> auth-service ──┐
-                    enige open poorten: 80 en 443                └─> map-service ───┴─> MySQL
+internet ──443──> Caddy (HTTPS) ──> api-gateway ──┬─> auth-service ──┐
+                 enige open poorten: 80 en 443   ├─> map-service ───┼─> MySQL (auth, map, score)
+                                                 ├─> walk-service ──┼─> MongoDB (walks)
+                                                 │        └──> score-service
+                                                 └─ /api/internal/** heeft geen route
 ```
 
 - **Adres:** `https://<ip-met-streepjes>.sslip.io`. sslip.io vertaalt die naam naar het
@@ -29,9 +32,13 @@ internet ──443──> Caddy (HTTPS, Let's Encrypt) ──> api-gateway ─�
   `Caddyfile` en zichzelf opnieuw op uit deze map (branch `main`) en daarna de nieuwste images.
   Een nieuwe service in `docker-compose.prod.yml` start dus vanzelf, zonder iets op de server te
   doen. Een ongeldig bestand wordt niet gebruikt.
-- **Geheugen:** de VM heeft 6 GB. Elke Java-service heeft een vaste grens (`-Xmx384m`, de
-  map-service `-Xmx768m` omdat ze bij de eerste start alle straten inleest). Er draait één MySQL
-  met een databank per service (`stepire_auth`, `stepire_map`).
+- **Geheugen:** de VM heeft 6 GB. Elke Java-service heeft een vaste grens: `-Xmx384m` voor auth,
+  walk en gateway, `-Xmx512m` voor score, `-Xmx768m` voor map (die leest bij de eerste start alle
+  straten in). MongoDB krijgt een cache van 256 MB. Er draait één MySQL met een databank per
+  service (`stepire_auth`, `stepire_map`, `stepire_score`). Samen ongeveer 3,5 GB.
+- **Services onder elkaar:** walk → score (punten), score → map (straten) en auth (namen), map →
+  score (eigenaars), auth → score en walk (rijk, punten, account wissen). Dat gebeurt via
+  `/api/internal/**` in het interne Docker-netwerk; de gateway heeft daar geen route voor.
 - **Straten:** de map-service laadt bij haar eerste start de straten van Balen, Mol en Geel in via
   Overpass en bewaart ze in MySQL. Lukt dat niet meteen (Overpass is vaak overbelast), dan probeert
   ze het elke 10 minuten opnieuw. `GET /map/municipalities` toont welke gemeenten al klaar zijn.

@@ -2,7 +2,7 @@
 #
 # Verschillen met docker-compose.yml (lokaal):
 #   - geen build: de images komen van Docker Hub (gebouwd door GitHub Actions)
-#   - enkel Caddy is van buitenaf bereikbaar (poort 80 en 443); MySQL, de auth-service en de
+#   - enkel Caddy is van buitenaf bereikbaar (poort 80 en 443); de databanken, de services en de
 #     gateway hebben geen open poorten. Zo kan niemand de gateway omzeilen.
 #   - Caddy zorgt voor HTTPS met een gratis certificaat (Let's Encrypt)
 #   - elke Java-service krijgt een vaste geheugengrens (-Xmx): de server heeft 6 GB en er komen
@@ -25,6 +25,20 @@ services:
       timeout: 5s
       retries: 20
 
+  # GPS-sporen van de wandelingen. De cache van MongoDB staat op 256 MB (standaard neemt ze
+  # de helft van het geheugen van de machine).
+  mongo-walks:
+    image: mongo:8
+    restart: unless-stopped
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      - mongo_walks_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
   auth-service:
     image: ${DOCKER_USER:-roelvanuytven}/stepire-auth-service:latest
     restart: unless-stopped
@@ -37,6 +51,8 @@ services:
       MYSQL_DB_USERNAME: root
       MYSQL_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Zet JWT_SECRET in .env (minstens 32 tekens)}
+      SCORE_SERVICE_BASEURL: score-service:8085
+      WALK_SERVICE_BASEURL: walk-service:8084
       JAVA_TOOL_OPTIONS: -Xmx384m
 
   # Straten en deelgemeenten. Eigen databank (stepire_map) in dezelfde MySQL-server: een
@@ -53,7 +69,36 @@ services:
       MYSQL_DB_PORT: 3306
       MYSQL_DB_USERNAME: root
       MYSQL_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      SCORE_SERVICE_BASEURL: score-service:8085
       JAVA_TOOL_OPTIONS: -Xmx768m
+
+  # Wandelingen (MongoDB). Vraagt de punten aan de score-service.
+  walk-service:
+    image: ${DOCKER_USER:-roelvanuytven}/stepire-walk-service:latest
+    restart: unless-stopped
+    depends_on:
+      mongo-walks:
+        condition: service_healthy
+    environment:
+      MONGO_URI: mongodb://mongo-walks:27017/stepire_walks
+      SCORE_SERVICE_BASEURL: score-service:8085
+      JAVA_TOOL_OPTIONS: -Xmx384m
+
+  # Punten en eigenaars (databank stepire_score in dezelfde MySQL-server).
+  score-service:
+    image: ${DOCKER_USER:-roelvanuytven}/stepire-score-service:latest
+    restart: unless-stopped
+    depends_on:
+      mysql-auth:
+        condition: service_healthy
+    environment:
+      MYSQL_DB_HOST: mysql-auth
+      MYSQL_DB_PORT: 3306
+      MYSQL_DB_USERNAME: root
+      MYSQL_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MAP_SERVICE_BASEURL: map-service:8082
+      AUTH_SERVICE_BASEURL: auth-service:8081
+      JAVA_TOOL_OPTIONS: -Xmx512m
 
   api-gateway:
     image: ${DOCKER_USER:-roelvanuytven}/stepire-api-gateway:latest
@@ -61,9 +106,11 @@ services:
     depends_on:
       - auth-service
       - map-service
+      - walk-service
     environment:
       AUTH_SERVICE_BASEURL: auth-service:8081
       MAP_SERVICE_BASEURL: map-service:8082
+      WALK_SERVICE_BASEURL: walk-service:8084
       JWT_SECRET: ${JWT_SECRET}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*}
       JAVA_TOOL_OPTIONS: -Xmx384m
@@ -86,5 +133,6 @@ services:
 
 volumes:
   mysql_auth_data:
+  mongo_walks_data:
   caddy_data:
   caddy_config:
