@@ -16,8 +16,8 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
  * Integratietest van de beveiliging op de gateway: welke paden zijn open, wanneer wordt een token
- * geweigerd, en krijgt de service de juiste {@code X-Player-Id}? De auth-service is nagemaakt met
- * {@link DownstreamStub}.
+ * geweigerd, en krijgt de service de juiste {@code X-Player-Id}? De services achter de gateway zijn
+ * nagemaakt met {@link DownstreamStub}.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -33,6 +33,7 @@ class GatewaySecurityIT {
   @DynamicPropertySource
   static void pointRoutesToStub(DynamicPropertyRegistry registry) {
     registry.add("AUTH_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
+    registry.add("MAP_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
   }
 
   @BeforeEach
@@ -114,6 +115,24 @@ class GatewaySecurityIT {
 
     assertEquals("/api/auth/status", STUB.lastPath());
     assertNull(STUB.lastPlayerId());
+  }
+
+  @Test
+  void testMapPathWithoutTokenReturns401() {
+    webTestClient.get().uri("/map/municipalities").exchange().expectStatus().isUnauthorized();
+
+    assertNull(STUB.lastPath());
+  }
+
+  @Test
+  void testMapPathWithTokenIsForwardedToMapServiceWithItsParameters() {
+    String token = TestTokens.create(TestTokens.SECRET, PLAYER_ID, Instant.now().plusSeconds(3600));
+
+    getWithToken("/map/streets?bbox=5.10,51.15,5.12,51.16", token).expectStatus().isOk();
+
+    assertEquals("/api/map/streets", STUB.lastPath());
+    assertEquals("bbox=5.10,51.15,5.12,51.16", STUB.lastQuery());
+    assertEquals(PLAYER_ID, STUB.lastPlayerId());
   }
 
   private WebTestClient.ResponseSpec getWithToken(String path, String token) {
