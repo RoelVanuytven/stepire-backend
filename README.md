@@ -21,8 +21,9 @@ api-gateway :8083   (enige ingang: controleert het token; later ook rate limitin
     |-- /auth/**,
     |   /players/me   --> auth-service    :8081 --> MySQL  (accounts, tokens, profiel)
     |-- /map/**       --> map-service     :8082 --> MySQL  (straten, gemeenten) <-- Overpass (eenmalig)
-    |-- /walks/**     --> walk-service           --> MongoDB (GPS-sporen)             [plakje 4]
-    |-- /rankings/**  --> score-service          --> MySQL + Redis (punten, rankings) [plakje 4-5]
+    |-- /walks/**     --> walk-service    :8084 --> MongoDB (GPS-sporen)
+    |                        `--> score-service :8085 --> MySQL (punten, eigenaars)
+    |-- /rankings/**  --> score-service          --> + Redis (rankings)              [plakje 5]
     |-- /weather/**   --> weather-service        --> Redis (cache)                    [plakje 5]
     `-- /groups/**    --> group-service          --> MySQL  (groepen)                 [plakje 5]
 ```
@@ -34,8 +35,8 @@ api-gateway :8083   (enige ingang: controleert het token; later ook rate limitin
 | api-gateway | 8083 | – | Enige ingang, controleert tokens, routes naar de services | draait |
 | auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth), eigen profiel | draait |
 | map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel | draait |
-| walk-service | 8084 | MongoDB | GPS-sporen van wandelingen | gepland |
-| score-service | 8085 | MySQL + Redis | Punten, eigenaar per straat, rankings | gepland |
+| walk-service | 8084 | MongoDB | Wandelingen en GPS-sporen; eigen wandelingen beheren | draait |
+| score-service | 8085 | MySQL (+ Redis in plakje 5) | Punten, eigenaar per straat (rankings in plakje 5) | draait |
 | weather-service | 8086 | Redis | Weerbonus (LibreWXR, MET Norway + reserves) | gepland |
 | group-service | 8087 | MySQL | Groepen | gepland |
 
@@ -52,7 +53,12 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | PUT | `/players/me` | ja | Spelersnaam of kleur aanpassen |
 | DELETE | `/players/me` | ja | Eigen account verwijderen |
 | GET | `/map/municipalities` | ja | Ingeladen gemeenten met hun deelgemeenten en middelpunt |
-| GET | `/map/streets?bbox=minLon,minLat,maxLon,maxLat` | ja | Straten in een gebied (hoogstens ±7 x 7 km) |
+| GET | `/map/streets?bbox=minLon,minLat,maxLon,maxLat` | ja | Straten in een gebied (hoogstens ±7 x 7 km), met naam en kleur van de eigenaar |
+| POST | `/walks` | ja | Wandeling doorsturen; geeft punten en veroverde straten |
+| GET | `/walks?q=&sort=date\|points` | ja | Eigen wandelingen, zoeken op naam, sorteren |
+| GET | `/walks/{walkId}` | ja | Eén eigen wandeling met spoor |
+| PUT | `/walks/{walkId}` | ja | Naam en notitie aanpassen |
+| DELETE | `/walks/{walkId}` | ja | Wandeling verwijderen (punten blijven) |
 
 ### Hoe inloggen werkt
 
@@ -74,7 +80,23 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
    sleutel (`balen-olmen-kerkstraat`), haar lengte en de rechthoek eromheen.
 3. De app vraagt de straten op per vak van ongeveer 1 km (`bbox`). De map-service zoekt met een
    gewone vergelijking op de rechthoeken; er zijn geen speciale geo-functies nodig.
-4. `ownerName` en `ownerColor` zijn nog leeg: eigenaars komen in plakje 4 (score-service).
+4. `ownerName` en `ownerColor` vraagt de map-service bij de score-service (wacht hoogstens 2 s;
+   anders komen de straten zonder kleur).
+
+### Hoe punten werken
+
+1. De app stuurt de wandeling naar `POST /walks`. De walk-service bewaart ze in MongoDB en vraagt
+   de punten aan de score-service. Lukt dat niet, dan krijgt de wandeling `status: PENDING` en
+   probeert de walk-service het elke minuut opnieuw. De score-service telt een wandeling nooit
+   twee keer.
+2. **Valsspelen**: GPS-punten met een nauwkeurigheid slechter dan 25 m, stukken sneller dan 12
+   km/u en sprongen van meer dan 100 m tellen niet.
+3. Om de 5 m langs het spoor zoekt de score-service de dichtste straat (binnen 20 m).
+4. **Punten** per straat: 1 punt per 10 m; +25% als minstens 90% van de straat bewandeld is; de
+   eerste keer in een straat dubbel; per dag hoogstens 2 x de lengte van de straat.
+5. **Eigenaar** is wie de meeste punten heeft in de straat; bij een gelijke stand wie er eerst was.
+
+De regels staan in `score-service/src/main/resources/application.yml` (`stepire.score.rules`).
 
 Kaartgegevens © OpenStreetMap-bijdragers (ODbL).
 
@@ -121,10 +143,13 @@ Alle variabelen staan met uitleg in [`.env.example`](.env.example). Geheimen kom
 | `JWT_SECRET` | auth-service, api-gateway | – (verplicht, min. 32 tekens) | Geheim om tokens te ondertekenen en te controleren |
 | `JWT_VALIDITY_DAYS` | auth-service | 30 | Aantal dagen dat een token geldig blijft |
 | `DOCKER_USER` | Compose, Actions | roelvanuytven | Docker Hub-gebruiker van de images |
-| `MYSQL_DB_HOST`, `MYSQL_DB_PORT`, `MYSQL_DB_USERNAME`, `MYSQL_DB_PASSWORD` | auth-service, map-service | localhost, 3306, root, leeg | Verbinding met MySQL |
-| `MYSQL_DB_NAME` | auth-service, map-service | stepire_auth, stepire_map | Naam van de eigen databank |
-| `AUTH_SERVICE_BASEURL` | api-gateway | localhost:8081 | Adres van de auth-service |
-| `MAP_SERVICE_BASEURL` | api-gateway | localhost:8082 | Adres van de map-service |
+| `MYSQL_DB_HOST`, `MYSQL_DB_PORT`, `MYSQL_DB_USERNAME`, `MYSQL_DB_PASSWORD` | auth-, map-, score-service | localhost, 3306, root, leeg | Verbinding met MySQL |
+| `MYSQL_DB_NAME` | auth-, map-, score-service | stepire_auth, stepire_map, stepire_score | Naam van de eigen databank |
+| `AUTH_SERVICE_BASEURL` | api-gateway, score-service | localhost:8081 | Adres van de auth-service |
+| `MAP_SERVICE_BASEURL` | api-gateway, score-service | localhost:8082 | Adres van de map-service |
+| `WALK_SERVICE_BASEURL` | api-gateway, auth-service | localhost:8084 | Adres van de walk-service |
+| `SCORE_SERVICE_BASEURL` | walk-, map-, auth-service | localhost:8085 | Adres van de score-service |
+| `MONGO_URI` | walk-service | mongodb://localhost:27017/stepire_walks | Verbinding met MongoDB |
 | `MAP_LOAD_ON_STARTUP` | map-service | true | Straten inladen via Overpass bij de start (zet op false zonder internet) |
 | `OVERPASS_SERVERS` | map-service | 3 publieke servers | Overpass-servers, gescheiden door komma's, in volgorde van proberen |
 | `CORS_ALLOWED_ORIGINS` | api-gateway | `http://localhost:*`, `http://127.0.0.1:*` | Webadressen die de gateway mogen aanroepen (web-versie van de app) |
