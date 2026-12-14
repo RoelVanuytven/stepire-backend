@@ -73,6 +73,8 @@ Alle variabelen staan met uitleg in [`.env.example`](.env.example). Geheimen kom
 | Variabele | Waar | Standaard | Uitleg |
 |-----------|------|-----------|--------|
 | `MYSQL_ROOT_PASSWORD` | Compose | – (verplicht) | Wachtwoord van MySQL |
+| `JWT_SECRET` | auth-service, api-gateway | – (verplicht, min. 32 tekens) | Geheim om tokens te ondertekenen en te controleren |
+| `JWT_VALIDITY_DAYS` | auth-service | 30 | Aantal dagen dat een token geldig blijft |
 | `DOCKER_USER` | Compose, Actions | roelvanuytven | Docker Hub-gebruiker van de images |
 | `MYSQL_DB_HOST`, `MYSQL_DB_PORT`, `MYSQL_DB_USERNAME`, `MYSQL_DB_PASSWORD` | auth-service | localhost, 3306, root, leeg | Verbinding met MySQL |
 | `AUTH_SERVICE_BASEURL` | api-gateway | localhost:8081 | Adres van de auth-service |
