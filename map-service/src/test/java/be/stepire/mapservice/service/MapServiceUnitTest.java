@@ -1,0 +1,123 @@
+package be.stepire.mapservice.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import be.stepire.mapservice.dto.MunicipalityResponse;
+import be.stepire.mapservice.dto.StreetResponse;
+import be.stepire.mapservice.exception.InvalidBboxException;
+import be.stepire.mapservice.mapper.MunicipalityMapper;
+import be.stepire.mapservice.mapper.StreetMapper;
+import be.stepire.mapservice.model.District;
+import be.stepire.mapservice.model.Municipality;
+import be.stepire.mapservice.model.Street;
+import be.stepire.mapservice.repository.DistrictRepository;
+import be.stepire.mapservice.repository.MunicipalityRepository;
+import be.stepire.mapservice.repository.StreetRepository;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+/** Unit tests van de servicelaag van de kaart, met nagemaakte repositories. */
+@ExtendWith(MockitoExtension.class)
+class MapServiceUnitTest {
+
+  @Mock private MunicipalityRepository municipalityRepository;
+  @Mock private DistrictRepository districtRepository;
+  @Mock private StreetRepository streetRepository;
+
+  private MapService mapService;
+
+  @BeforeEach
+  void setUp() {
+    mapService =
+        new MapService(
+            municipalityRepository,
+            districtRepository,
+            streetRepository,
+            new BboxParser(),
+            new MunicipalityMapper(),
+            new StreetMapper());
+  }
+
+  @Test
+  void testGetMunicipalitiesGroupsDistrictsPerMunicipality() {
+    // Arrange
+    when(municipalityRepository.findByLoadedAtIsNotNullOrderByNameAsc())
+        .thenReturn(List.of(municipality("balen", "Balen"), municipality("mol", "Mol")));
+    when(districtRepository.findAllByOrderByNameAsc())
+        .thenReturn(
+            List.of(
+                district("balen-balen", "balen", "Balen"),
+                district("mol-mol", "mol", "Mol"),
+                district("balen-olmen", "balen", "Olmen")));
+
+    // Act
+    List<MunicipalityResponse> result = mapService.getMunicipalities();
+
+    // Assert
+    assertEquals(2, result.size());
+    assertEquals("balen", result.getFirst().municipalityId());
+    assertEquals(List.of(5.1, 51.2), result.getFirst().center());
+    assertEquals(2, result.getFirst().districts().size());
+    assertEquals("balen-olmen", result.getFirst().districts().get(1).districtId());
+    assertEquals(1, result.get(1).districts().size());
+  }
+
+  @Test
+  void testGetMunicipalitiesWithoutDistrictsGivesEmptyList() {
+    when(municipalityRepository.findByLoadedAtIsNotNullOrderByNameAsc())
+        .thenReturn(List.of(municipality("geel", "Geel")));
+    when(districtRepository.findAllByOrderByNameAsc()).thenReturn(List.of());
+
+    assertEquals(List.of(), mapService.getMunicipalities().getFirst().districts());
+  }
+
+  @Test
+  void testGetStreetsPassesBoundsAndMapsResult() {
+    // Arrange
+    Street street =
+        Street.builder()
+            .streetId("balen-olmen-kerkstraat")
+            .districtId("balen-olmen")
+            .name("Kerkstraat")
+            .lengthMeters(340)
+            .geometry("[[[5.10000,51.15000],[5.11000,51.15000]]]")
+            .build();
+    when(streetRepository.findInBounds(5.10, 51.15, 5.12, 51.16)).thenReturn(List.of(street));
+
+    // Act
+    List<StreetResponse> result = mapService.getStreets("5.10,51.15,5.12,51.16");
+
+    // Assert
+    assertEquals(1, result.size());
+    StreetResponse response = result.getFirst();
+    assertEquals("balen-olmen-kerkstraat", response.streetId());
+    assertEquals("balen-olmen", response.districtId());
+    assertEquals(340, response.lengthMeters());
+    assertEquals("[[[5.10000,51.15000],[5.11000,51.15000]]]", response.lines());
+    assertNull(response.ownerName());
+    assertNull(response.ownerColor());
+  }
+
+  @Test
+  void testGetStreetsWithInvalidBboxDoesNotTouchTheDatabase() {
+    assertThrows(InvalidBboxException.class, () -> mapService.getStreets("geen-bbox"));
+
+    verifyNoInteractions(streetRepository);
+  }
+
+  private Municipality municipality(String id, String name) {
+    return Municipality.builder().id(id).name(name).centerLon(5.1).centerLat(51.2).build();
+  }
+
+  private District district(String id, String municipalityId, String name) {
+    return District.builder().id(id).municipalityId(municipalityId).name(name).build();
+  }
+}

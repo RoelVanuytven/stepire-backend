@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: map-service
+  # Databank: waarden komen uit omgevingsvariabelen, met een standaard voor lokaal werken.
+  # De map-service heeft een eigen databank (stepire_map); die mag in dezelfde MySQL-server
+  # staan als die van de auth-service.
+  datasource:
+    url: jdbc:mysql://${MYSQL_DB_HOST:localhost}:${MYSQL_DB_PORT:3306}/${MYSQL_DB_NAME:stepire_map}?createDatabaseIfNotExist=true
+    username: ${MYSQL_DB_USERNAME:root}
+    password: ${MYSQL_DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+server:
+  port: 8082
+  # Een vak met straten is al snel 100 kB aan coordinaten: gzip maakt dat 5 tot 10 keer kleiner.
+  compression:
+    enabled: true
+    mime-types: application/json
+    min-response-size: 2KB
+
+stepire:
+  map:
+    # Straten inladen via Overpass zodra de service draait (uit in de tests).
+    load-on-startup: ${MAP_LOAD_ON_STARTUP:true}
+    # Eerste poging kort na het starten; mislukt het, dan elke 10 minuten opnieuw.
+    load-initial-delay: PT5S
+    load-retry-delay: PT10M
+    overpass-timeout: PT150S
+    # De servers worden in deze volgorde geprobeerd tot er een bruikbaar antwoord komt.
+    overpass-servers: ${OVERPASS_SERVERS:https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter}
+    # Het speelgebied. nis-code = de officiele code van de gemeente (ref:INS in OpenStreetMap).
+    municipalities:
+      - id: balen
+        name: Balen
+        nis-code: "13003"
+        province: Antwerpen
+      - id: geel
+        name: Geel
+        nis-code: "13008"
+        province: Antwerpen
+      - id: mol
+        name: Mol
+        nis-code: "13025"
+        province: Antwerpen
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.2.0
+  version: 0.3.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -120,24 +120,36 @@ paths:
     get:
       tags: [map]
       summary: Ingeladen gemeenten met hun deelgemeenten
+      description: >
+        Enkel gemeenten waarvan de straten al ingeladen zijn. Vlak na de eerste start van de
+        map-service kan de lijst dus nog leeg of onvolledig zijn.
       responses:
         "200":
-          description: Gemeenten
+          description: Gemeenten, op naam
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/MunicipalityResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /map/streets:
     get:
       tags: [map]
       summary: Straten met kleur van de eigenaar in het zichtbare gebied
+      description: >
+        Alle straten waarvan de rechthoek het gevraagde gebied raakt, op naam. Het gebied mag
+        hoogstens 0,10 graden breed en 0,065 graden hoog zijn (ongeveer 7 op 7 km); de app vraagt
+        de kaart op in vakken van ongeveer 1 km.
       parameters:
         - name: bbox
           in: query
           required: true
           description: minLon,minLat,maxLon,maxLat
-          schema: { type: string, example: "5.10,51.15,5.20,51.20" }
+          schema: { type: string, example: "5.10,51.15,5.12,51.16" }
       responses:
         "200":
           description: Straten
@@ -146,6 +158,18 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/StreetResponse" }
+        "400":
+          description: >
+            bbox ontbreekt of is geen geldige rechthoek (INVALID_BBOX), of het gebied is te groot
+            (BBOX_TOO_LARGE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /walks:
     get:
       tags: [walks]
@@ -398,12 +422,22 @@ components:
         color: { type: string, pattern: "^#[0-9A-Fa-f]{6}$", example: "#8A6A88" }
     MunicipalityResponse:
       type: object
-      required: [municipalityId, name, districts]
+      required: [municipalityId, name, center, districts]
       properties:
         municipalityId: { type: string, example: balen }
         name: { type: string, example: Balen }
+        center:
+          type: array
+          description: Midden van de gemeente als [lon, lat]; de app kan ernaartoe springen
+          items: { type: number, format: double }
+          minItems: 2
+          maxItems: 2
+          example: [5.17, 51.17]
         districts:
           type: array
+          description: >
+            Deelgemeenten, op naam. Heeft een gemeente er geen in OpenStreetMap, dan is de gemeente
+            zelf haar enige deelgemeente.
           items:
             type: object
             required: [districtId, name]
@@ -412,21 +446,33 @@ components:
               name: { type: string, example: Olmen }
     StreetResponse:
       type: object
-      required: [streetId, name, lengthMeters, geometry]
+      required: [streetId, name, districtId, lengthMeters, lines]
       properties:
-        streetId: { type: string }
+        streetId:
+          type: string
+          description: Vaste sleutel (deelgemeente + naam); blijft gelijk na opnieuw inladen
+          example: balen-olmen-kerkstraat
         name: { type: string, example: Kerkstraat }
-        districtId: { type: string }
+        districtId: { type: string, example: balen-olmen }
         lengthMeters: { type: integer, example: 340 }
-        geometry:
+        lines:
           type: array
-          description: Lijn van de straat als [lon, lat]-punten
+          description: >
+            De straat als een lijst van lijnen: een straat bestaat meestal uit meerdere stukken.
+            Elke lijn is een lijst [lon, lat]-punten.
           items:
             type: array
-            items: { type: number, format: double }
-            minItems: 2
-            maxItems: 2
-        ownerName: { type: string, nullable: true, example: StapGraaf42 }
+            items:
+              type: array
+              items: { type: number, format: double }
+              minItems: 2
+              maxItems: 2
+          example: [[[5.1, 51.15], [5.101, 51.151]], [[5.101, 51.151], [5.103, 51.151]]]
+        ownerName:
+          type: string
+          nullable: true
+          description: Eigenaar van de straat; null zolang ze vrij is (eigenaars komen in fase 4)
+          example: StapGraaf42
         ownerColor: { type: string, nullable: true, example: "#C4552D" }
     GpsPoint:
       type: object
