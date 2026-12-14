@@ -55,8 +55,8 @@ public class MunicipalityImporter {
                 .id(seed.id())
                 .name(seed.name())
                 .province(seed.province())
-                .centerLon(center.lon())
-                .centerLat(center.lat())
+                .centerLon(round(center.lon()))
+                .centerLat(round(center.lat()))
                 .loadedAt(clock.instant())
                 .build());
 
@@ -72,6 +72,11 @@ public class MunicipalityImporter {
     }
     streetRepository.saveAll(
         streets.stream().map(draft -> toStreet(draft, districts.get(draft.districtId()))).toList());
+  }
+
+  /** Vijf cijfers na de komma (ongeveer één meter) is genoeg voor een middelpunt. */
+  private double round(double degrees) {
+    return Math.round(degrees * 100_000) / 100_000.0;
   }
 
   private Street toStreet(StreetDraft draft, District district) {
