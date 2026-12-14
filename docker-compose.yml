@@ -74,6 +74,23 @@ services:
       MONGO_URI: mongodb://mongo-walks:27017/stepire_walks
       SCORE_SERVICE_BASEURL: score-service:8085
 
+  # Punten en eigenaars van straten. Eigen databank (stepire_score) in dezelfde MySQL-server.
+  score-service:
+    image: ${DOCKER_USER:-roelvanuytven}/stepire-score-service:latest
+    build: ./score-service
+    depends_on:
+      mysql-auth:
+        condition: service_healthy
+    ports:
+      - "8085:8085"
+    environment:
+      MYSQL_DB_HOST: mysql-auth
+      MYSQL_DB_PORT: 3306
+      MYSQL_DB_USERNAME: root
+      MYSQL_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MAP_SERVICE_BASEURL: map-service:8082
+      AUTH_SERVICE_BASEURL: auth-service:8081
+
   api-gateway:
     image: ${DOCKER_USER:-roelvanuytven}/stepire-api-gateway:latest
     build: ./api-gateway

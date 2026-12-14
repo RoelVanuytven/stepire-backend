@@ -21,6 +21,7 @@
 		<module>auth-service</module>
 		<module>map-service</module>
 		<module>walk-service</module>
+		<module>score-service</module>
 	</modules>
 
 	<properties>

@@ -1,0 +1,101 @@
+package be.stepire.scoreservice.service;
+
+import be.stepire.scoreservice.dto.MapStreet;
+import be.stepire.scoreservice.dto.TrackSegment;
+import be.stepire.scoreservice.exception.MapUnavailableException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+/**
+ * Haalt de straten rond een wandeling op bij de map-service (intern endpoint, zonder eigenaars).
+ *
+ * <p>De map-service geeft hoogstens een gebied van 0,10 op 0,065 graden. Een lange wandeling vragen
+ * we daarom in stukken op.
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class MapClient {
+
+  /** Extra rand rond het spoor (ongeveer 40 m), zodat straten aan de rand meedoen. */
+  static final double MARGIN = 0.0005;
+
+  /** Grootste stuk per verzoek, net onder de grens van de map-service. */
+  static final double MAX_LON_SPAN = 0.09;
+
+  /** Grootste stuk per verzoek (hoogte). */
+  static final double MAX_LAT_SPAN = 0.06;
+
+  private final RestClient mapRestClient;
+
+  /**
+   * De straten rond de stukken spoor.
+   *
+   * @param segments de stukken die meetellen (minstens één)
+   * @return de straten, elk één keer
+   * @throws MapUnavailableException als de map-service niet antwoordt
+   */
+  public List<MapStreet> streetsAround(List<TrackSegment> segments) {
+    double minLon = Double.MAX_VALUE;
+    double minLat = Double.MAX_VALUE;
+    double maxLon = -Double.MAX_VALUE;
+    double maxLat = -Double.MAX_VALUE;
+    for (TrackSegment segment : segments) {
+      for (var p : List.of(segment.from(), segment.to())) {
+        minLon = Math.min(minLon, p.lon());
+        minLat = Math.min(minLat, p.lat());
+        maxLon = Math.max(maxLon, p.lon());
+        maxLat = Math.max(maxLat, p.lat());
+      }
+    }
+    Map<String, MapStreet> streets = new LinkedHashMap<>();
+    for (String bbox : tiles(minLon - MARGIN, minLat - MARGIN, maxLon + MARGIN, maxLat + MARGIN)) {
+      for (MapStreet street : fetch(bbox)) {
+        streets.putIfAbsent(street.streetId(), street);
+      }
+    }
+    return new ArrayList<>(streets.values());
+  }
+
+  /** Deelt een rechthoek op in stukken die de map-service aanvaardt. */
+  List<String> tiles(double minLon, double minLat, double maxLon, double maxLat) {
+    List<String> tiles = new ArrayList<>();
+    for (double lon = minLon; lon < maxLon; lon += MAX_LON_SPAN) {
+      for (double lat = minLat; lat < maxLat; lat += MAX_LAT_SPAN) {
+        tiles.add(
+            String.format(
+                Locale.ROOT,
+                "%.5f,%.5f,%.5f,%.5f",
+                lon,
+                lat,
+                Math.min(lon + MAX_LON_SPAN, maxLon),
+                Math.min(lat + MAX_LAT_SPAN, maxLat)));
+      }
+    }
+    return tiles;
+  }
+
+  private List<MapStreet> fetch(String bbox) {
+    try {
+      MapStreet[] result =
+          mapRestClient
+              .get()
+              .uri("/api/internal/streets?bbox={bbox}", bbox)
+              .retrieve()
+              .body(MapStreet[].class);
+      return result == null ? List.of() : Arrays.asList(result);
+    } catch (RestClientException ex) {
+      log.warn("Straten ophalen mislukt voor {}: {}", bbox, ex.getMessage());
+      throw new MapUnavailableException();
+    }
+  }
+}

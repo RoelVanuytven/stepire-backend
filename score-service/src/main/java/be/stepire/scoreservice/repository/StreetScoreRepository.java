@@ -1,0 +1,53 @@
+package be.stepire.scoreservice.repository;
+
+import be.stepire.scoreservice.model.StreetScore;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+/** Leest en schrijft de punten per speler per straat. */
+public interface StreetScoreRepository extends JpaRepository<StreetScore, Long> {
+
+  /**
+   * De punten van één speler in één straat.
+   *
+   * @param playerId de speler
+   * @param streetId de straat
+   * @return de punten, of leeg als de speler er nog nooit punten haalde
+   */
+  Optional<StreetScore> findByPlayerIdAndStreetId(String playerId, String streetId);
+
+  /**
+   * Alle spelers met punten in een straat.
+   *
+   * @param streetId de straat
+   * @return hun punten
+   */
+  List<StreetScore> findByStreetId(String streetId);
+
+  /**
+   * Alle straten waarin een speler punten heeft.
+   *
+   * @param playerId de speler
+   * @return zijn punten per straat
+   */
+  List<StreetScore> findByPlayerId(String playerId);
+
+  /**
+   * Totaal aantal punten van een speler.
+   *
+   * @param playerId de speler
+   * @return de som, 0 als er geen zijn
+   */
+  @Query("select coalesce(sum(s.points), 0) from StreetScore s where s.playerId = :playerId")
+  long sumPointsByPlayerId(@Param("playerId") String playerId);
+
+  /**
+   * Wist alle punten van een speler.
+   *
+   * @param playerId de speler
+   */
+  void deleteByPlayerId(String playerId);
+}
