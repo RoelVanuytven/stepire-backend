@@ -82,7 +82,8 @@ curl -fsSL "$RAW/cloud-init.yaml" -o "$CLOUD_INIT"
 KEY="$HOME/.ssh/stepire_key"
 if [ ! -f "$KEY" ]; then
   mkdir -p "$HOME/.ssh"
-  ssh-keygen -q -t ed25519 -N "" -f "$KEY" -C stepire-cloudshell
+  # RSA en geen ED25519: de Cloud Shell draait in FIPS-modus en weigert ED25519-sleutels.
+  ssh-keygen -q -t rsa -b 4096 -N "" -f "$KEY" -C stepire-cloudshell
 fi
 
 echo "6/6 De VM aanmaken (1 OCPU, 6 GB, Always Free)"

@@ -11,7 +11,7 @@ staat in deze map.
 | `docker-compose.prod.yml` | De containers op de server: MySQL, auth-service, map-service, gateway, Caddy |
 | `Caddyfile` | HTTPS en doorsturen naar de gateway |
 
-Huidige server: `https://158-101-210-174.sslip.io` (regio Amsterdam, 1 OCPU, 6 GB).
+Huidige server: `https://152-70-59-254.sslip.io` (regio Amsterdam, 1 OCPU, 6 GB).
 
 ## Hoe het werkt
 
