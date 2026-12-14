@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: walk-service
+  # MongoDB: een wandeling is één document met het hele GPS-spoor.
+  mongodb:
+    uri: ${MONGO_URI:mongodb://localhost:27017/stepire_walks}
+  data:
+    mongodb:
+      # Maakt de indexen uit de entity (o.a. de 2dsphere-index op het spoor) zelf aan.
+      auto-index-creation: true
+
+server:
+  port: 8084
+  compression:
+    enabled: true
+    mime-types: application/json
+    min-response-size: 2KB
+
+stepire:
+  walk:
+    # Waar de score-service draait (intern, niet via de gateway).
+    score-service-url: http://${SCORE_SERVICE_BASEURL:localhost:8085}
+    score-timeout: PT20S
+    # Hoe vaak we wandelingen zonder punten (PENDING) opnieuw laten berekenen.
+    retry-delay: PT1M
+    retry-enabled: ${WALK_RETRY_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
