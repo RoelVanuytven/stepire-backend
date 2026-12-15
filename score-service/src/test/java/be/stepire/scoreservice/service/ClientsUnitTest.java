@@ -13,6 +13,7 @@ import be.stepire.scoreservice.TestStreets;
 import be.stepire.scoreservice.config.ScoreRules;
 import be.stepire.scoreservice.dto.MapStreet;
 import be.stepire.scoreservice.dto.PlayerSummary;
+import be.stepire.scoreservice.exception.MapNotReadyException;
 import be.stepire.scoreservice.exception.MapUnavailableException;
 import java.time.Clock;
 import java.time.Instant;
@@ -77,6 +78,51 @@ class ClientsUnitTest {
             .segments();
 
     assertThrows(MapUnavailableException.class, () -> client.streetsAround(segments));
+  }
+
+  @Test
+  void testIncompleteMapMakesScoringWait() {
+    RestClient.Builder builder = RestClient.builder().baseUrl("http://map");
+    MockRestServiceServer map = MockRestServiceServer.bindTo(builder).build();
+    map.expect(
+            once(), requestTo(org.hamcrest.Matchers.startsWith("http://map/api/internal/streets")))
+        .andRespond(
+            withSuccess(STREET_JSON, MediaType.APPLICATION_JSON).header("X-Map-Complete", "false"));
+    MapClient client = new MapClient(builder.build());
+    var segments =
+        new TrackCleaner(ScoreRules.defaults())
+            .clean(TestStreets.kerkstraat(TestStreets.MONDAY))
+            .segments();
+
+    assertThrows(MapNotReadyException.class, () -> client.streetsAround(segments));
+  }
+
+  @Test
+  void testCompleteHeaderLetsScoringGoOn() {
+    RestClient.Builder builder = RestClient.builder().baseUrl("http://map");
+    MockRestServiceServer map = MockRestServiceServer.bindTo(builder).build();
+    map.expect(
+            once(), requestTo(org.hamcrest.Matchers.startsWith("http://map/api/internal/streets")))
+        .andRespond(
+            withSuccess(STREET_JSON, MediaType.APPLICATION_JSON).header("X-Map-Complete", "true"));
+    var segments =
+        new TrackCleaner(ScoreRules.defaults())
+            .clean(TestStreets.kerkstraat(TestStreets.MONDAY))
+            .segments();
+
+    assertEquals(1, new MapClient(builder.build()).streetsAround(segments).size());
+  }
+
+  @Test
+  void testStreetsInForTheTreasureIgnoresAnIncompleteMap() {
+    RestClient.Builder builder = RestClient.builder().baseUrl("http://map");
+    MockRestServiceServer map = MockRestServiceServer.bindTo(builder).build();
+    map.expect(
+            once(), requestTo(org.hamcrest.Matchers.startsWith("http://map/api/internal/streets")))
+        .andRespond(
+            withSuccess(STREET_JSON, MediaType.APPLICATION_JSON).header("X-Map-Complete", "false"));
+
+    assertEquals(1, new MapClient(builder.build()).streetsIn(5.16, 51.16, 5.18, 51.18).size());
   }
 
   @Test
