@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Meldingen per speler. */
 public interface GameEventRepository extends JpaRepository<GameEvent, Long> {
@@ -56,4 +57,25 @@ public interface GameEventRepository extends JpaRepository<GameEvent, Long> {
    */
   boolean existsByPlayerIdAndTypeAndStreetIdAndCreatedAtAfter(
       String playerId, GameEventType type, String streetId, Instant since);
+
+  /**
+   * Meldingen die nog als push moeten vertrekken, de oudste eerst.
+   *
+   * @param after enkel gemaakt na dit moment
+   * @return hoogstens 100 meldingen
+   */
+  List<GameEvent> findTop100ByPushedAtIsNullAndCreatedAtAfterOrderByIdAsc(Instant after);
+
+  /**
+   * Meldingen die te oud zijn voor een push: als verstuurd markeren zonder te sturen.
+   *
+   * @param before gemaakt vóór dit moment
+   * @param now nu
+   * @return het aantal
+   */
+  @Transactional
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      "update GameEvent e set e.pushedAt = :now where e.pushedAt is null and e.createdAt <= :before")
+  int skipOlderThan(@Param("before") Instant before, @Param("now") Instant now);
 }

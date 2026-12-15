@@ -65,4 +65,8 @@ public class GameEvent {
 
   @Column(name = "is_read", nullable = false)
   private boolean read;
+
+  /** Wanneer de push verstuurd (of overgeslagen) is; null = nog niet. */
+  @Column(name = "pushed_at")
+  private Instant pushedAt;
 }

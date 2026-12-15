@@ -46,7 +46,7 @@ toont het in dashboards. Op de server draait alles in k3s (zie *Online* hieronde
 | auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth), eigen profiel, spelersnaam melden | draait |
 | map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel; lusplanner; gemeente downloaden (offline); straatverhalen en jarige straten (OpenStreetMap, Wikidata, Wikipedia) | draait |
 | walk-service | 8084 | MongoDB | Wandelingen en GPS-sporen; eigen wandelingen beheren | draait |
-| score-service | 8085 | MySQL + Redis | Punten met puntenopbouw, eigenaar per straat, rankings (Redis), meldingen, 1%-regel en schild, schatkist, badges, gouden en jarige straten | draait |
+| score-service | 8085 | MySQL + Redis | Punten met puntenopbouw, eigenaar per straat, rankings (Redis), meldingen (ook als push via Firebase), 1%-regel en schild, schatkist, badges, gouden en jarige straten | draait |
 | weather-service | 8086 | Redis (cache) | Weerbonus: regen (LibreWXR, reserve OPERA), vrieskou (MET Norway, reserve OpenWeatherMap); radarbeeld voor de kaart | draait |
 | group-service | 8087 | MySQL | Groepen (CRUD, zoeken, aansluiten, verlaten), groepswandelingen met code en aanwezigheid, verenigingsranking | draait |
 
@@ -79,6 +79,8 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | GET | `/weather/radar` | ja | Het nieuwste radarbeeld (LibreWXR) als kaarttegels |
 | GET | `/notifications` | ja | Jouw meldingen (straat verloren, schild, schatkist …), nieuwste eerst |
 | POST | `/notifications/read` | ja | Alle meldingen als gelezen markeren |
+| POST | `/notifications/devices` | ja | Deze gsm aanmelden voor pushmeldingen (token van Firebase) |
+| DELETE | `/notifications/devices/{token}` | ja | Deze gsm afmelden (bij uitloggen) |
 | GET | `/badges` | ja | Jouw 10 badges, behaald of niet, met je vordering |
 | GET | `/treasure?lat=&lon=` | ja | Jouw schatkist van vandaag (1 per dag, +50) |
 | GET | `/groups?q=&mine=` | ja | Groepen zoeken op naam, of enkel de eigen groepen |
@@ -95,7 +97,7 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | POST | `/group-walks/{groupWalkId}/ping` | ja | Je plaats tijdens een groepswandeling (om de minuut) |
 | POST | `/group-walks/{groupWalkId}/end` | ja | Groepswandeling afsluiten (enkel wie ze startte) |
 
-Samen **38 endpoints via de gateway: 19 GET, 12 POST, 3 PUT, 4 DELETE** (opdracht: minstens 3 GET
+Samen **40 endpoints via de gateway: 19 GET, 13 POST, 3 PUT, 5 DELETE** (opdracht: minstens 3 GET
 en 2 POST). Alle paden kunnen 429 geven (rate limiting).
 
 ### Hoe inloggen werkt
@@ -238,6 +240,13 @@ Radardata © LibreWXR (CC-BY-4.0) en EUMETNET OPERA; weerdata © MET Norway (CC-
   (Koning).
 - **Radar** (`GET /weather/radar`): het nieuwste beeld van LibreWXR als tegeladres voor de kaart.
 - **Meldknop** (`POST /players/report`, tabel `player_report`): een ongepaste spelersnaam melden.
+- **Pushmeldingen** (score-service, sinds 0.14.0): de app meldt het token van Firebase Cloud
+  Messaging aan (tabel `push_device`). `PushJob` stuurt om de 30 seconden de nieuwe meldingen
+  als push (kolom `game_event.pushed_at`, een "outbox"), niet tussen 22:00 en 08:00 en niet
+  ouder dan 24 uur. Firebase-aanmelding met een eigen ondertekende JWT (RS256) van het
+  serviceaccount, zonder extra bibliotheek. Het sleutelbestand staat enkel op de server
+  (Secret `firebase-credentials`, `deploy/k8s/firebase-secret.sh`); zonder sleutel staat push uit
+  en blijven de meldingen in de app.
 - **Straatverhalen en jarige straten** (map-service, sinds 0.13.0): elke dag leest de map-service
   uit OpenStreetMap naar wie of wat een straat genoemd is (`name:etymology:wikidata`, of enkel de
   tekst `name:etymology`), zoekt die naamgever op bij Wikidata (geboorte- en sterfdag, feestdag van

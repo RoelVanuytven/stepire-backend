@@ -41,6 +41,9 @@ De NodePorts zijn niet van het internet bereikbaar: de firewalls (Security List 
 - ConfigMap `stepire-site` (namespace `monitoring`): `SITE_ADDRESS`.
 - Secret `grafana-admin` (namespace `monitoring`): het wachtwoord van Grafana, dat de beheerder
   zelf intypt met `grafana-password.sh`.
+- Secret `firebase-credentials` (namespace `stepire`, optioneel): het sleutelbestand van het
+  Firebase-serviceaccount voor pushmeldingen, gezet met `firebase-secret.sh` (zie
+  `deploy/README.md`). De score-service start ook zonder; dan staat push uit.
 
 ## Dashboards aanpassen
 

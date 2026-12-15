@@ -7,6 +7,7 @@ import be.stepire.scoreservice.repository.GameEventRepository;
 import be.stepire.scoreservice.repository.PlayerDayRepository;
 import be.stepire.scoreservice.repository.PlayerShieldRepository;
 import be.stepire.scoreservice.repository.PlayerStatsRepository;
+import be.stepire.scoreservice.repository.PushDeviceRepository;
 import be.stepire.scoreservice.repository.ScoredWalkRepository;
 import be.stepire.scoreservice.repository.StreetOwnerRepository;
 import be.stepire.scoreservice.repository.StreetScoreRepository;
@@ -45,6 +46,7 @@ public abstract class AbstractIT {
   @Autowired protected PlayerDayRepository dayRepository;
   @Autowired protected PlayerShieldRepository shieldRepository;
   @Autowired protected PlayerStatsRepository statsRepository;
+  @Autowired protected PushDeviceRepository deviceRepository;
 
   @Autowired protected StringRedisTemplate redis;
 
@@ -61,6 +63,7 @@ public abstract class AbstractIT {
     dayRepository.deleteAll();
     shieldRepository.deleteAll();
     statsRepository.deleteAll();
+    deviceRepository.deleteAll();
     redis.execute(
         (RedisCallback<Void>)
             connection -> {

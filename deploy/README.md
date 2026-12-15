@@ -16,6 +16,7 @@ heeft, staat in deze map.
 | `smoke-test.py` | Rooktest op de server, zonder account (Compose en k3s) |
 | `demo-data.py` | Demodata voor de uitlegvideo en de demo (nep-spelers, wandelingen, groepen) |
 | `story-suggestions.py` | Voorstellen voor straatverhalen bekijken en goed- of afkeuren (beheerder) |
+| `k8s/firebase-secret.sh` | Sleutelbestand van Firebase op de server zetten (pushmeldingen aan) |
 
 Huidige server: `https://152-70-59-254.sslip.io` (regio Amsterdam, 2 OCPU, 12 GB, k3s).
 
@@ -207,6 +208,26 @@ sudo docker compose -f docker-compose.prod.yml logs map-service | grep -i -E "in
 sudo tail /var/log/stepire-update.log                                 # wat deed de laatste update?
 free -m                                                               # hoeveel geheugen is er vrij?
 ```
+
+## Pushmeldingen aanzetten (eenmalig, op de server)
+
+De score-service stuurt meldingen als push via Firebase Cloud Messaging zodra het sleutelbestand
+van het Firebase-serviceaccount op de server staat. Zonder sleutel staat push uit; de app werkt
+gewoon, met de meldingen in de lijst.
+
+1. Firebase-console → project *stepire* → Projectinstellingen → Serviceaccounts → *Nieuwe
+   privésleutel genereren*: je krijgt `stepire-…-firebase-adminsdk-….json`.
+2. Laad dat bestand op in de Cloud Shell (menu ⚙ → *Upload*) en hernoem het naar
+   `service-account.json`.
+3. In de Cloud Shell (het bestand gaat via de invoer naar de server en wordt daarna gewist):
+
+```bash
+ssh -i ~/.ssh/stepire_key ubuntu@152.70.59.254 'sudo bash /opt/stepire/k8s/firebase-secret.sh' \
+  < service-account.json && shred -u service-account.json
+```
+
+Het script zet het bestand in de Secret `firebase-credentials`, herstart de score-service en meldt
+*Pushmeldingen staan aan*. Het sleutelbestand komt nooit in Git.
 
 ## Straatverhalen: voorstellen goedkeuren (op de server)
 

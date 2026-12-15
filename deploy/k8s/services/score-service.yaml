@@ -46,6 +46,10 @@ spec:
               value: "auth-service:8081"
             - name: REDIS_HOST
               value: "redis"
+            # Pushmeldingen: sleutelbestand van het Firebase-serviceaccount (Secret
+            # firebase-credentials, gemaakt met k8s/firebase-secret.sh). Zonder Secret staat push uit.
+            - name: FIREBASE_CREDENTIALS_FILE
+              value: "/etc/stepire/firebase/service-account.json"
             # /actuator/health/liveness en /readiness voor de probes hieronder
             - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
               value: "true"
@@ -76,6 +80,16 @@ spec:
               port: http
             periodSeconds: 20
             failureThreshold: 3
+          volumeMounts:
+            - name: firebase
+              mountPath: /etc/stepire/firebase
+              readOnly: true
+      volumes:
+        # optional: de pod start ook zonder Secret (dan geen push).
+        - name: firebase
+          secret:
+            secretName: firebase-credentials
+            optional: true
 ---
 # Enkel binnen de cluster bereikbaar (ClusterIP), op de naam score-service:8085.
 apiVersion: v1

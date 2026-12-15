@@ -28,6 +28,7 @@ flowchart LR
   map -. eenmalig + etymologie elke dag .-> overpass[Overpass / OpenStreetMap]
   map -. straatverhalen .-> wiki[Wikidata, Wikipedia]
   weather -.-> bronnen[LibreWXR, OPERA, MET Norway, OpenWeatherMap]
+  score -. push .-> fcm[Firebase Cloud Messaging]
   prom[Prometheus] -. elke 15 s .-> gw & auth & map & walk & score & weather & group
   graf --> prom
 ```
