@@ -47,6 +47,9 @@ public class ScoreWriter {
   private final JsonMapper jsonMapper;
   private final Clock clock;
   private final ApplicationEventPublisher events;
+  private final ActivityRecorder activityRecorder;
+  private final TreasureService treasureService;
+  private final GameEventService gameEvents;
 
   /**
    * Telt de punten en bewaart het resultaat.
@@ -63,13 +66,16 @@ public class ScoreWriter {
     List<StreetResultResponse> results = new ArrayList<>();
     Set<RankingArea> changedAreas = new LinkedHashSet<>();
     PointsBreakdown breakdown = PointsBreakdown.NONE;
+    int countedMeters = 0;
     for (StreetWalk walk : streetWalks) {
       Optional<StreetPoints> points = writeStreet(request, day, walk, results);
       if (points.isPresent()) {
         breakdown = breakdown.plus(points.get().breakdown());
+        countedMeters += points.get().countedMeters();
         changedAreas.addAll(StreetArea.of(walk.street()).rankingAreas());
       }
     }
+    activityRecorder.record(request.playerId(), day, countedMeters);
     results.sort(Comparator.comparingInt(StreetResultResponse::points).reversed());
     int total = results.stream().mapToInt(StreetResultResponse::points).sum();
     ScoreWalkResponse response =
@@ -109,6 +115,14 @@ public class ScoreWriter {
     if (points.points() == 0) {
       return Optional.empty();
     }
+    int treasure = treasureService.claim(request.playerId(), day, streetId);
+    if (treasure > 0) {
+      points =
+          new StreetPoints(
+              points.points() + treasure,
+              points.countedMeters(),
+              points.breakdown().withTreasure(treasure));
+    }
     Optional<String> ownerBefore = ownershipService.ownerOf(streetId);
     if (score == null) {
       score = StreetScore.builder().playerId(request.playerId()).streetId(streetId).build();
@@ -118,6 +132,7 @@ public class ScoreWriter {
     score.setPassDate(day);
     score.setMetersToday(metersToday + points.countedMeters());
     score.setLengthMeters(length);
+    score.setStreetName(walk.street().name());
     score.setDistrictId(walk.street().districtId());
     score.setMunicipalityId(walk.street().municipalityId());
     scoreRepository.save(score);
@@ -126,6 +141,9 @@ public class ScoreWriter {
     boolean conquered =
         !ownerBefore.equals(Optional.of(request.playerId()))
             && ownerAfter.equals(Optional.of(request.playerId()));
+    if (conquered && ownerBefore.isPresent()) {
+      gameEvents.streetLost(ownerBefore.get(), request.playerId(), streetId, walk.street().name());
+    }
     int coveragePercent = (int) Math.round(Math.min(1.0, walk.coverage()) * 100);
     results.add(
         new StreetResultResponse(

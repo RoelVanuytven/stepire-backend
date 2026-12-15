@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** Vertaalt elke fout naar één vaste vorm ({@link ErrorResponse}). */
@@ -58,6 +59,17 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex) {
     return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Het verzoek is niet leesbaar");
+  }
+
+  /**
+   * Een parameter is geen geldig getal (bv. {@code lat=abc}).
+   *
+   * @param ex de fout
+   * @return 400
+   */
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+    return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", ex.getName() + ": geen geldig getal");
   }
 
   /**

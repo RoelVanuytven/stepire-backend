@@ -7,6 +7,11 @@ package be.stepire.walkservice.model;
  * @param fullStreetPoints extra voor volledig gewandelde straten
  * @param discoveryPoints extra voor nieuwe straten
  * @param weatherPoints extra van de weerbonus
+ * @param treasurePoints de schatkist; null bij wandelingen van vóór 0.8.0
  */
 public record PointsBreakdownValue(
-    int basePoints, int fullStreetPoints, int discoveryPoints, int weatherPoints) {}
+    int basePoints,
+    int fullStreetPoints,
+    int discoveryPoints,
+    int weatherPoints,
+    Integer treasurePoints) {}

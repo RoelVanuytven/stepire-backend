@@ -46,6 +46,14 @@ stepire:
       bucket-meters: 10             # een straat in stukjes van 10 m voor "volledig bewandeld"
       time-zone: Europe/Brussels    # wat "per dag" betekent
       weather-multiplier: 1.5       # regen of vrieskou (weather-service): x1,5
+    # Regels per dag: actieve dagen, 1%-regel, schild en schatkist.
+    daily:
+      active-day-meters: 500        # vanaf 500 m in de straten is een dag actief
+      decay-percent: 1              # 1%-regel: na een inactieve dag 1% minder punten per straat
+      shield-after-days: 7          # 7 actieve dagen op rij = een schild voor één inactieve dag
+      treasure-points: 50           # schatkist gevonden: +50
+      treasure-radius-meters: 1000  # de kist ligt hoogstens 1 km van je plaats
+      nightly-cron: "0 5 3 * * *"   # elke nacht om 03:05 (tijdzone van de regels)
 
 management:
   endpoints:

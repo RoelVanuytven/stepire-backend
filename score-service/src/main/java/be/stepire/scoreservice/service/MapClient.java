@@ -57,8 +57,22 @@ public class MapClient {
         maxLat = Math.max(maxLat, p.lat());
       }
     }
+    return streetsIn(minLon - MARGIN, minLat - MARGIN, maxLon + MARGIN, maxLat + MARGIN);
+  }
+
+  /**
+   * Alle straten in een rechthoek (in stukken die de map-service aanvaardt).
+   *
+   * @param minLon west
+   * @param minLat zuid
+   * @param maxLon oost
+   * @param maxLat noord
+   * @return de straten, elk één keer
+   * @throws MapUnavailableException als de map-service niet antwoordt
+   */
+  public List<MapStreet> streetsIn(double minLon, double minLat, double maxLon, double maxLat) {
     Map<String, MapStreet> streets = new LinkedHashMap<>();
-    for (String bbox : tiles(minLon - MARGIN, minLat - MARGIN, maxLon + MARGIN, maxLat + MARGIN)) {
+    for (String bbox : tiles(minLon, minLat, maxLon, maxLat)) {
       for (MapStreet street : fetch(bbox)) {
         streets.putIfAbsent(street.streetId(), street);
       }

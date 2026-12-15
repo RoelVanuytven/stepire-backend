@@ -155,6 +155,21 @@ class GatewaySecurityIT extends AbstractGatewayIT {
   }
 
   @Test
+  void testNotificationsAndTreasureAreForwardedToScoreService() {
+    String token = TestTokens.create(TestTokens.SECRET, PLAYER_ID, Instant.now().plusSeconds(3600));
+
+    getWithToken("/notifications", token).expectStatus().isOk();
+    assertEquals("/api/notifications", STUB.lastPath());
+    assertEquals(PLAYER_ID, STUB.lastPlayerId());
+
+    getWithToken("/treasure?lat=51.21&lon=5.22", token).expectStatus().isOk();
+    assertEquals("/api/treasure", STUB.lastPath());
+    assertEquals("lat=51.21&lon=5.22", STUB.lastQuery());
+
+    webTestClient.get().uri("/notifications").exchange().expectStatus().isUnauthorized();
+  }
+
+  @Test
   void testWeatherWithTokenIsForwardedAndWithoutTokenRefused() {
     String token = TestTokens.create(TestTokens.SECRET, PLAYER_ID, Instant.now().plusSeconds(3600));
 

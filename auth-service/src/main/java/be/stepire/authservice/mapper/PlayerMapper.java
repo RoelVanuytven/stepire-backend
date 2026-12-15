@@ -39,6 +39,7 @@ public class PlayerMapper {
         .empireMeters((int) known.empireMeters())
         .points((int) known.points())
         .empireByMunicipality(known.municipalities() == null ? List.of() : known.municipalities())
+        .shield(known.shield())
         .build();
   }
 

@@ -3,9 +3,13 @@ package be.stepire.scoreservice;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import be.stepire.scoreservice.repository.GameEventRepository;
+import be.stepire.scoreservice.repository.PlayerDayRepository;
+import be.stepire.scoreservice.repository.PlayerShieldRepository;
 import be.stepire.scoreservice.repository.ScoredWalkRepository;
 import be.stepire.scoreservice.repository.StreetOwnerRepository;
 import be.stepire.scoreservice.repository.StreetScoreRepository;
+import be.stepire.scoreservice.repository.TreasureRepository;
 import be.stepire.scoreservice.service.MapClient;
 import be.stepire.scoreservice.service.PlayerClient;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +38,10 @@ public abstract class AbstractIT {
   @Autowired protected StreetScoreRepository scoreRepository;
   @Autowired protected StreetOwnerRepository ownerRepository;
   @Autowired protected ScoredWalkRepository scoredWalkRepository;
+  @Autowired protected GameEventRepository eventRepository;
+  @Autowired protected TreasureRepository treasureRepository;
+  @Autowired protected PlayerDayRepository dayRepository;
+  @Autowired protected PlayerShieldRepository shieldRepository;
 
   @Autowired protected StringRedisTemplate redis;
 
@@ -45,6 +53,10 @@ public abstract class AbstractIT {
     scoreRepository.deleteAll();
     ownerRepository.deleteAll();
     scoredWalkRepository.deleteAll();
+    eventRepository.deleteAll();
+    treasureRepository.deleteAll();
+    dayRepository.deleteAll();
+    shieldRepository.deleteAll();
     redis.execute(
         (RedisCallback<Void>)
             connection -> {

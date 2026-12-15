@@ -6,11 +6,13 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.client.RestClient;
 
 /** Zet de instellingen, de spelregels en de HTTP-clients naar de andere services klaar. */
 @Configuration
-@EnableConfigurationProperties({ScoreProperties.class, RankingProperties.class})
+@EnableConfigurationProperties({ScoreProperties.class, RankingProperties.class, DailyRules.class})
+@EnableScheduling
 public class ScoreConfig {
 
   /**

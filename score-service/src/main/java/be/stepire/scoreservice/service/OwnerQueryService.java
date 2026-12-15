@@ -22,6 +22,7 @@ public class OwnerQueryService {
   private final StreetOwnerRepository ownerRepository;
   private final StreetScoreRepository scoreRepository;
   private final PlayerClient playerClient;
+  private final DailyRulesService dailyRulesService;
 
   /**
    * De eigenaars van straten, met naam en kleur. Vrije straten ontbreken.
@@ -62,6 +63,7 @@ public class OwnerQueryService {
     return new PlayerTotalsResponse(
         ownerRepository.sumLengthByPlayerId(playerId),
         scoreRepository.sumPointsByPlayerId(playerId),
-        municipalities);
+        municipalities,
+        dailyRulesService.status(playerId));
   }
 }

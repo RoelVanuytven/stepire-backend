@@ -179,7 +179,10 @@ class InternalScoreControllerIT extends AbstractIT {
         .andExpect(jsonPath("$.empireMeters").value(202))
         .andExpect(jsonPath("$.points").value(50))
         .andExpect(jsonPath("$.municipalities", hasSize(1)))
-        .andExpect(jsonPath("$.municipalities[0].empireMeters").value(202));
+        .andExpect(jsonPath("$.municipalities[0].empireMeters").value(202))
+        .andExpect(jsonPath("$.shield.active").value(false))
+        .andExpect(jsonPath("$.shield.activeStreakDays").value(0))
+        .andExpect(jsonPath("$.shield.daysToShield").value(7));
     mockMvc
         .perform(get("/api/internal/players/" + B + "/totals"))
         .andExpect(jsonPath("$.empireMeters").value(0))
