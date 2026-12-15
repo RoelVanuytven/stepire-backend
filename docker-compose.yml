@@ -23,11 +23,19 @@ services:
     volumes:
       - mongo_walks_data:/data/db
 
-  # Vanaf plakje 5 (rankings) en voor rate limiting op de gateway
+  # Rankings (score-service), weercache (weather-service) en later rate limiting op de gateway.
+  # Hoogstens 64 MB; is ze vol, dan valt de minst gebruikte sleutel weg (allkeys-lru). Niets
+  # wordt op schijf bewaard: alles in Redis kan opnieuw opgebouwd worden uit MySQL of de weerbron.
   redis:
     image: redis:8
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   auth-service:
     image: ${DOCKER_USER:-roelvanuytven}/stepire-auth-service:latest

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.4.0
+  version: 0.5.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -254,16 +254,28 @@ paths:
     get:
       tags: [rankings]
       summary: Ranking van een straat, deelgemeente of gemeente
+      description: >
+        Hoogstens 100 spelers, de beste eerst. Rijk = totale lengte van de straten in jouw kleur
+        binnen het gebied; punten = alle punten binnen het gebied. De nummer 1 op rijk krijgt de
+        titel van het gebied (Eigenaar, Baron, Burgemeester), ook als je op punten sorteert. Een
+        gebied zonder punten geeft een lege lijst.
       parameters:
         - name: level
           in: path
           required: true
           schema: { type: string, enum: [street, district, municipality] }
-        - { name: areaId, in: path, required: true, schema: { type: string } }
+        - name: areaId
+          in: path
+          required: true
+          description: streetId, districtId of municipalityId (zie de map-endpoints)
+          schema: { type: string, example: balen-olmen }
         - name: type
           in: query
           schema: { type: string, enum: [empire, points], default: empire }
-        - { name: q, in: query, description: Zoeken op spelersnaam, schema: { type: string } }
+        - name: q
+          in: query
+          description: Zoeken op spelersnaam (deel van de naam, hoofdletters maken niet uit)
+          schema: { type: string, maxLength: 20 }
       responses:
         "200":
           description: Ranking
@@ -272,37 +284,67 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/RankingEntryResponse" }
+        "400":
+          description: Onbekend niveau of type (INVALID_RANKING)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /weather/bonus:
     get:
       tags: [weather]
       summary: Weerbonus van nu op een plaats
+      description: >
+        Regen (radar van LibreWXR, reserve EUMETNET OPERA) of vrieskou onder 0 °C (MET Norway,
+        reserve OpenWeatherMap) geeft x1,5. Hoogstens één bonus; regen gaat voor. Geen bonus bij
+        hitte. Is geen enkele bron bereikbaar, dan is de bonus NONE.
       parameters:
-        - { name: lat, in: query, required: true, schema: { type: number, format: double } }
-        - { name: lon, in: query, required: true, schema: { type: number, format: double } }
+        - { name: lat, in: query, required: true, schema: { type: number, format: double, minimum: -90, maximum: 90 } }
+        - { name: lon, in: query, required: true, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
       responses:
         "200":
           description: Weerbonus
           content:
             application/json:
               schema: { $ref: "#/components/schemas/WeatherBonusResponse" }
+        "400":
+          description: lat of lon ontbreekt of ligt buiten het bereik (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /groups:
     get:
       tags: [groups]
       summary: Groepen (zoeken op naam, filter op eigen groepen)
+      description: Hoogstens 100 groepen, op naam.
       parameters:
-        - { name: q, in: query, schema: { type: string } }
-        - { name: mine, in: query, schema: { type: boolean, default: false } }
+        - { name: q, in: query, description: Deel van de naam, schema: { type: string, maxLength: 40 } }
+        - { name: mine, in: query, description: Enkel groepen waar jij lid van bent, schema: { type: boolean, default: false } }
       responses:
         "200":
-          description: Groepen
+          description: Groepen (zonder ledenlijst)
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/GroupResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
     post:
       tags: [groups]
-      summary: Groep aanmaken
+      summary: Groep aanmaken (jij wordt eigenaar en lid)
       requestBody:
         required: true
         content:
@@ -314,7 +356,16 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GroupResponse" }
-        "400": { $ref: "#/components/responses/Error" }
+        "400":
+          description: Ongeldige invoer (VALIDATION_ERROR) of ongepaste naam (NAME_NOT_ALLOWED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: Er bestaat al een groep met die naam (GROUP_NAME_TAKEN)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /groups/{groupId}:
     parameters:
       - { name: groupId, in: path, required: true, schema: { type: string } }
@@ -323,11 +374,15 @@ paths:
       summary: Eén groep met haar leden
       responses:
         "200":
-          description: Groep
+          description: Groep met ledenlijst
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GroupResponse" }
-        "404": { $ref: "#/components/responses/Error" }
+        "404":
+          description: Groep bestaat niet (GROUP_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
     put:
       tags: [groups]
       summary: Groep aanpassen (enkel de eigenaar)
@@ -342,19 +397,45 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GroupResponse" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
+        "400":
+          description: Ongeldige invoer (VALIDATION_ERROR) of ongepaste naam (NAME_NOT_ALLOWED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: Je bent niet de eigenaar (NOT_GROUP_OWNER)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Groep bestaat niet (GROUP_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: Er bestaat al een groep met die naam (GROUP_NAME_TAKEN)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
     delete:
       tags: [groups]
-      summary: Groep verwijderen (enkel de eigenaar)
+      summary: Groep verwijderen met alle lidmaatschappen (enkel de eigenaar)
       responses:
         "204": { description: Verwijderd }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
+        "403":
+          description: Je bent niet de eigenaar (NOT_GROUP_OWNER)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Groep bestaat niet (GROUP_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /groups/{groupId}/join:
     post:
       tags: [groups]
-      summary: Aansluiten bij een groep
+      summary: Aansluiten bij een groep (al lid = geen fout)
       parameters:
         - { name: groupId, in: path, required: true, schema: { type: string } }
       responses:
@@ -363,7 +444,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GroupResponse" }
-        "404": { $ref: "#/components/responses/Error" }
+        "404":
+          description: Groep bestaat niet (GROUP_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /groups/{groupId}/members/me:
+    delete:
+      tags: [groups]
+      summary: Een groep verlaten (geen lid = geen fout)
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Verlaten }
+        "404":
+          description: Groep bestaat niet (GROUP_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: De eigenaar kan niet vertrekken, enkel de groep verwijderen (OWNER_CANNOT_LEAVE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 components:
   securitySchemes:
     bearerAuth:
@@ -460,7 +563,7 @@ components:
               name: { type: string, example: Olmen }
     StreetResponse:
       type: object
-      required: [streetId, name, districtId, lengthMeters, lines]
+      required: [streetId, name, districtId, municipalityId, lengthMeters, lines]
       properties:
         streetId:
           type: string
@@ -468,6 +571,7 @@ components:
           example: balen-olmen-kerkstraat
         name: { type: string, example: Kerkstraat }
         districtId: { type: string, example: balen-olmen }
+        municipalityId: { type: string, example: balen }
         lengthMeters: { type: integer, example: 340 }
         lines:
           type: array
@@ -564,39 +668,58 @@ components:
             maxItems: 2
     RankingEntryResponse:
       type: object
-      required: [rank, playerName, color, empireMeters, points]
+      required: [rank, playerName, color, empireMeters, points, isMe]
       properties:
-        rank: { type: integer, example: 1 }
+        rank: { type: integer, description: Plaats in de volledige ranking (ook bij zoeken), example: 1 }
         playerName: { type: string, example: StapGraaf42 }
         color: { type: string, example: "#C4552D" }
         empireMeters: { type: integer, example: 12400 }
         points: { type: integer, example: 3210 }
-        title: { type: string, nullable: true, example: Baron }
+        title:
+          type: string
+          nullable: true
+          description: Enkel voor de nummer 1 op rijk van het gebied
+          enum: [Eigenaar, Baron, Burgemeester]
+          example: Baron
+        isMe: { type: boolean, description: true = dit ben jij }
     WeatherBonusResponse:
       type: object
-      required: [bonus, multiplier, source]
+      required: [bonus, multiplier, raining, source]
       properties:
         bonus: { type: string, enum: [NONE, RAIN, FROST] }
         multiplier: { type: number, format: double, example: 1.5 }
-        source: { type: string, example: LibreWXR }
-        temperatureCelsius: { type: number, format: double, nullable: true }
+        raining: { type: boolean, nullable: true, description: null = geen radar bereikbaar }
+        temperatureCelsius: { type: number, format: double, nullable: true, example: -2.4 }
+        source:
+          type: string
+          description: Welke bronnen antwoordden
+          example: LibreWXR + MET Norway
     GroupRequest:
       type: object
       required: [name]
       properties:
         name: { type: string, minLength: 3, maxLength: 40, example: Chiro zondagwandeling }
         description: { type: string, nullable: true, maxLength: 300 }
+    GroupMemberResponse:
+      type: object
+      required: [playerName, color, isOwner]
+      properties:
+        playerName: { type: string, example: StapGraaf42 }
+        color: { type: string, example: "#C4552D" }
+        isOwner: { type: boolean }
     GroupResponse:
       type: object
-      required: [groupId, name, ownerName, memberCount, isMember, isOwner]
+      required: [groupId, name, ownerName, memberCount, isMember, isOwner, createdAt]
       properties:
-        groupId: { type: string }
+        groupId: { type: string, format: uuid }
         name: { type: string, example: Chiro zondagwandeling }
         description: { type: string, nullable: true }
         ownerName: { type: string, example: StapGraaf42 }
         memberCount: { type: integer, example: 12 }
         isMember: { type: boolean }
         isOwner: { type: boolean }
+        createdAt: { type: string, format: date-time }
         members:
           type: array
-          items: { type: string, example: StapGraaf42 }
+          description: Enkel bij GET /groups/{groupId}, POST, PUT en join; de eigenaar eerst
+          items: { $ref: "#/components/schemas/GroupMemberResponse" }
