@@ -30,6 +30,7 @@ import json
 import math
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -304,8 +305,15 @@ def monitoring():
         check(target["health"] == "up", f"Prometheus haalt {name} op ({target['health']})")
     check(len([t for t in active if t["labels"].get("job") == "stepire"]) == 7,
           "Prometheus kent de 7 services")
-    status, result = call("GET", f"{prometheus}/api/v1/query?query=stepire_weather_answers_total")
-    series = (result or {}).get("data", {}).get("result", [])
+    # De teller ontstaat pas bij het eerste weerantwoord (de wandeling van stap 2); Prometheus
+    # haalt hem bij de volgende scrape op. Daarom tot 60 s wachten.
+    status, series = 0, []
+    for _ in range(7):
+        status, result = call("GET", f"{prometheus}/api/v1/query?query=stepire_weather_answers_total")
+        series = (result or {}).get("data", {}).get("result", [])
+        if status == 200 and series:
+            break
+        time.sleep(10)
     check(status == 200 and series, f"weermetrics bestaan ({len(series)} reeksen)")
     status, _ = call("GET", f"http://{cluster_ip('grafana', 'monitoring')}:3000/api/health")
     if status == 200:

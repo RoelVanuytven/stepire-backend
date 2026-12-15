@@ -27,10 +27,15 @@ $KUBECTL -n stepire create secret generic firebase-credentials \
   --from-file=service-account.json="$FILE" --dry-run=client -o yaml | $KUBECTL apply -f - > /dev/null
 $KUBECTL -n stepire rollout restart deployment/score-service > /dev/null
 $KUBECTL -n stepire rollout status deployment/score-service --timeout=6m
-sleep 5
-if $KUBECTL -n stepire logs deploy/score-service | grep -q "Pushmeldingen: aan"; then
-  echo "KLAAR. Pushmeldingen staan aan (project $PROJECT)."
-else
+# De oude pod kan nog even antwoorden; wacht tot de nieuwe pod de melding geeft (max. 90 s).
+for _ in $(seq 1 18); do
+  if $KUBECTL -n stepire logs deploy/score-service 2>/dev/null | grep -q "Pushmeldingen: aan"; then
+    echo "KLAAR. Pushmeldingen staan aan (project $PROJECT)."
+    exit 0
+  fi
+  sleep 5
+done
+{
   echo "Secret gezet, maar de score-service meldt geen 'Pushmeldingen: aan'. Kijk de log na:"
   echo "  sudo k3s kubectl -n stepire logs deploy/score-service | grep -i push"
-fi
+}
