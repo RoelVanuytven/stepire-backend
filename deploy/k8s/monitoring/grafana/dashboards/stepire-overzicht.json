@@ -46,6 +46,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "decimals": null,
           "mappings": [
             {
               "type": "value",
@@ -127,6 +128,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "decimals": null,
           "mappings": [
             {
               "type": "value",
@@ -208,6 +210,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "decimals": null,
           "mappings": [
             {
               "type": "value",
@@ -289,6 +292,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "decimals": null,
           "mappings": [
             {
               "type": "value",
@@ -370,6 +374,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "decimals": null,
           "mappings": [
             {
               "type": "value",
@@ -451,6 +456,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "decimals": null,
           "mappings": [
             {
               "type": "value",
@@ -532,6 +538,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
+          "decimals": null,
           "mappings": [
             {
               "type": "value",

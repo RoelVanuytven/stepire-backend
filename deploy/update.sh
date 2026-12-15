@@ -73,7 +73,7 @@ update_k3s() {
       | tar xz -C "$tmp" --strip-components=1 \
       && $kubectl apply --server-side --force-conflicts --dry-run=server -k "$tmp/deploy/k8s" > /dev/null; then
       rm -rf k8s.old && mv k8s k8s.old && cp -r "$tmp/deploy/k8s" k8s
-      $kubectl apply --server-side --force-conflicts -k k8s | grep -v unchanged
+      $kubectl apply --server-side --force-conflicts -k k8s > /dev/null
       echo "$sha" > k8s.sha
       echo "$(date -Is) manifesten toegepast ($sha)"
       if ! cmp -s k8s/Caddyfile /etc/caddy/Caddyfile \

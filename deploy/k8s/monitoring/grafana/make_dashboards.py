@@ -75,6 +75,8 @@ def stat(pid, title, description, expr, unit, x, y, w=6, h=4, mappings=None, thr
         "fieldConfig": {
             "defaults": {
                 "unit": unit,
+                # Tellers (increase) geven door extrapolatie soms een kommagetal: afronden.
+                "decimals": 0 if unit == "short" else None,
                 "mappings": mappings or [],
                 "thresholds": thresholds
                 or {"mode": "absolute", "steps": [{"color": COLORS[2], "value": None}]},
