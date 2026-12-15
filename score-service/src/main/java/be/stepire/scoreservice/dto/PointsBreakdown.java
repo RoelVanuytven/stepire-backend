@@ -3,23 +3,26 @@ package be.stepire.scoreservice.dto;
 /**
  * Hoe de punten van een wandeling (of één straat) opgebouwd zijn. De delen samen zijn het totaal:
  * eerst de basispunten (1 punt per 10 m), dan wat de bonus voor een volledig gewandelde straat, de
- * bonus voor een nieuwe straat en de weerbonus er telkens bij doen, en ten slotte de schatkist.
+ * bonus voor een nieuwe straat, de weerbonus en de groepsbonus er telkens bij doen, en ten slotte
+ * de schatkist.
  *
  * @param basePoints basispunten
  * @param fullStreetPoints extra voor een volledig gewandelde straat (+25%)
  * @param discoveryPoints extra voor een straat die je voor het eerst wandelt (×2)
  * @param weatherPoints extra van de weerbonus (×1,5)
  * @param treasurePoints de schatkist van vandaag (+50)
+ * @param groupPoints extra van de groepsbonus (×1,2 tot ×1,5)
  */
 public record PointsBreakdown(
     int basePoints,
     int fullStreetPoints,
     int discoveryPoints,
     int weatherPoints,
-    int treasurePoints) {
+    int treasurePoints,
+    int groupPoints) {
 
   /** Geen punten. */
-  public static final PointsBreakdown NONE = new PointsBreakdown(0, 0, 0, 0, 0);
+  public static final PointsBreakdown NONE = new PointsBreakdown(0, 0, 0, 0, 0, 0);
 
   /**
    * Opbouw zonder schatkist.
@@ -31,7 +34,7 @@ public record PointsBreakdown(
    */
   public PointsBreakdown(
       int basePoints, int fullStreetPoints, int discoveryPoints, int weatherPoints) {
-    this(basePoints, fullStreetPoints, discoveryPoints, weatherPoints, 0);
+    this(basePoints, fullStreetPoints, discoveryPoints, weatherPoints, 0, 0);
   }
 
   /**
@@ -42,7 +45,12 @@ public record PointsBreakdown(
    */
   public PointsBreakdown withTreasure(int points) {
     return new PointsBreakdown(
-        basePoints, fullStreetPoints, discoveryPoints, weatherPoints, treasurePoints + points);
+        basePoints,
+        fullStreetPoints,
+        discoveryPoints,
+        weatherPoints,
+        treasurePoints + points,
+        groupPoints);
   }
 
   /**
@@ -57,7 +65,8 @@ public record PointsBreakdown(
         fullStreetPoints + other.fullStreetPoints,
         discoveryPoints + other.discoveryPoints,
         weatherPoints + other.weatherPoints,
-        treasurePoints + other.treasurePoints);
+        treasurePoints + other.treasurePoints,
+        groupPoints + other.groupPoints);
   }
 
   /**
@@ -66,6 +75,11 @@ public record PointsBreakdown(
    * @return alle delen samen
    */
   public int total() {
-    return basePoints + fullStreetPoints + discoveryPoints + weatherPoints + treasurePoints;
+    return basePoints
+        + fullStreetPoints
+        + discoveryPoints
+        + weatherPoints
+        + treasurePoints
+        + groupPoints;
   }
 }

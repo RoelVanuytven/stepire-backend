@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.8.0
+  version: 0.9.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -522,6 +522,153 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+  /groups/rankings:
+    get:
+      tags: [groups]
+      summary: Ranking van de verenigingen (groepen)
+      description: >
+        type=month (standaard): maandscore = gemiddelde punten per deelnemer deze maand
+        (kalendermaand, Europe/Brussels; deelnemer = lid met punten deze maand; groepsbonus zit in
+        de punten). type=empire: kaartstand = samen bezeten straatlengte van alle leden. Hoogstens
+        100 groepen.
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [month, empire], default: month }
+      responses:
+        "200":
+          description: Ranking
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ClubRankingEntryResponse" }
+        "400":
+          description: Onbekend type (INVALID_RANKING)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /groups/{groupId}/walks:
+    post:
+      tags: [groups]
+      summary: Groepswandeling starten (enkel leden)
+      description: >
+        Geeft een code van 6 tekens en een link voor de QR-code. Loopt er al een groepswandeling
+        van deze groep, dan krijg je die terug. Een groepswandeling eindigt na 6 uur vanzelf.
+      parameters:
+        - { name: groupId, in: path, required: true, schema: { type: string } }
+      responses:
+        "201":
+          description: Groepswandeling
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupWalkResponse" }
+        "403":
+          description: Je bent geen lid van de groep (NOT_GROUP_MEMBER)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Groep bestaat niet (GROUP_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /group-walks/join:
+    post:
+      tags: [groups]
+      summary: "Ik wandel mee: aansluiten met de code (wordt ook lid van de groep)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, minLength: 6, maxLength: 6, example: K7Q2MX }
+      responses:
+        "200":
+          description: Groepswandeling met jou erbij
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupWalkResponse" }
+        "404":
+          description: Geen lopende groepswandeling met die code (GROUP_WALK_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /group-walks/{groupWalkId}:
+    get:
+      tags: [groups]
+      summary: Een groepswandeling (wie wandelt mee, wie is aanwezig)
+      parameters:
+        - { name: groupWalkId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Groepswandeling
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupWalkResponse" }
+        "404":
+          description: Bestaat niet (GROUP_WALK_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /group-walks/{groupWalkId}/ping:
+    post:
+      tags: [groups]
+      summary: Je plaats tijdens een groepswandeling (om de minuut)
+      description: >
+        Aanwezig = minstens 15 minuten binnen 40 m van een andere deelnemer (per minuut vergeleken).
+        Enkel voor deelnemers van een lopende groepswandeling.
+      parameters:
+        - { name: groupWalkId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lon]
+              properties:
+                lat: { type: number, format: double, minimum: -90, maximum: 90 }
+                lon: { type: number, format: double, minimum: -180, maximum: 180 }
+      responses:
+        "204": { description: Bewaard }
+        "400":
+          description: lat of lon ongeldig (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Geen lopende groepswandeling waar je aan deelneemt (GROUP_WALK_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /group-walks/{groupWalkId}/end:
+    post:
+      tags: [groups]
+      summary: Groepswandeling afsluiten (enkel wie ze startte)
+      parameters:
+        - { name: groupWalkId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Afgesloten }
+        "403":
+          description: Je startte deze groepswandeling niet (NOT_GROUP_WALK_HOST)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Bestaat niet (GROUP_WALK_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /groups/{groupId}/join:
     post:
       tags: [groups]
@@ -762,6 +909,13 @@ components:
           minItems: 2
           maxItems: 20000
           items: { $ref: "#/components/schemas/GpsPoint" }
+        groupWalkId:
+          type: string
+          nullable: true
+          description: >-
+            Groepswandeling waaraan je deelnam (sinds 0.9.0). Ben je aanwezig (15 min binnen 40 m
+            van een andere deelnemer), dan krijg je de groepsbonus: 2 aanwezigen x1,2, 3 x1,35, 4+
+            x1,5 (`groupPoints` in de puntenopbouw).
     WalkUpdateRequest:
       type: object
       required: [name]
@@ -819,6 +973,12 @@ components:
             discoveryPoints: { type: integer, description: "Extra voor straten die je voor het eerst wandelt (x2)", example: 160 }
             weatherPoints: { type: integer, description: "Extra van de weerbonus (x1,5)", example: 0 }
             treasurePoints: { type: integer, nullable: true, description: "Schatkist gevonden (+50, sinds 0.8.0)", example: 0 }
+            groupPoints: { type: integer, nullable: true, description: "Extra van de groepsbonus (sinds 0.9.0)", example: 0 }
+        groupSize:
+          type: integer
+          nullable: true
+          description: Aantal aanwezigen bij een groepswandeling (jij meegeteld), anders null (sinds 0.9.0)
+          example: 3
         track:
           type: array
           nullable: true
@@ -892,6 +1052,39 @@ components:
         expiresAt: { type: string, format: date-time, description: Middernacht (Europe/Brussels) }
         found: { type: boolean }
         points: { type: integer, example: 50 }
+    GroupWalkResponse:
+      type: object
+      required: [groupWalkId, groupId, groupName, code, joinLink, startedAt, isHost, participants]
+      properties:
+        groupWalkId: { type: string, format: uuid }
+        groupId: { type: string, format: uuid }
+        groupName: { type: string, example: Wandelclub De Wezelaars }
+        code: { type: string, example: K7Q2MX }
+        joinLink: { type: string, description: Inhoud van de QR-code, example: "stepire://groepswandeling/K7Q2MX" }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time, nullable: true }
+        isHost: { type: boolean, description: Jij startte deze groepswandeling }
+        participants:
+          type: array
+          items:
+            type: object
+            required: [playerName, color, present]
+            properties:
+              playerName: { type: string, example: Fien }
+              color: { type: string, example: "#D9A441" }
+              present: { type: boolean, description: Al 15 min samen gewandeld met iemand anders }
+    ClubRankingEntryResponse:
+      type: object
+      required: [rank, groupId, name, memberCount, activeMembers, monthScore, empireMeters, isMine]
+      properties:
+        rank: { type: integer, example: 1 }
+        groupId: { type: string, format: uuid }
+        name: { type: string, example: Wandelclub De Wezelaars }
+        memberCount: { type: integer, example: 12 }
+        activeMembers: { type: integer, description: Leden met punten deze maand, example: 7 }
+        monthScore: { type: integer, description: Gemiddelde punten per deelnemer deze maand, example: 340 }
+        empireMeters: { type: integer, format: int64, description: Straten van alle leden samen, example: 18400 }
+        isMine: { type: boolean, description: Je bent lid }
     GroupRequest:
       type: object
       required: [name]

@@ -76,6 +76,15 @@ public class Walk {
   /** Opbouw van de punten; null zolang de wandeling niet geteld is of van vóór 0.7.0. */
   private PointsBreakdownValue breakdown;
 
+  /** Groepswandeling waaraan de speler deelnam, of null. */
+  private String groupWalkId;
+
+  /** Aantal aanwezigen bij de groepswandeling (de speler meegeteld), of null. */
+  private Integer groupSize;
+
+  /** De groepsbonus (1,2 tot 1,5), of null zonder groepsbonus. */
+  private Double groupMultiplier;
+
   /** Tijdstip waarop de wandeling bewaard werd (UTC). */
   private Instant createdAt;
 }

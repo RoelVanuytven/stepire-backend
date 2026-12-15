@@ -75,9 +75,9 @@ public class ScoreWriter {
         changedAreas.addAll(StreetArea.of(walk.street()).rankingAreas());
       }
     }
-    activityRecorder.record(request.playerId(), day, countedMeters);
     results.sort(Comparator.comparingInt(StreetResultResponse::points).reversed());
     int total = results.stream().mapToInt(StreetResultResponse::points).sum();
+    activityRecorder.record(request.playerId(), day, countedMeters, total);
     ScoreWalkResponse response =
         new ScoreWalkResponse((int) Math.round(distanceMeters), total, results, breakdown);
     scoredWalkRepository.save(
@@ -111,7 +111,8 @@ public class ScoreWriter {
             walk.coverage(),
             firstTime,
             metersToday,
-            rules.multiplierFor(request.weatherBonus()));
+            rules.multiplierFor(request.weatherBonus()),
+            request.groupMultiplierOrOne());
     if (points.points() == 0) {
       return Optional.empty();
     }

@@ -42,6 +42,6 @@ public final class TestWalks {
         480,
         96,
         List.of(new WalkStreetResponse("balen-olmen-kerkstraat", "Kerkstraat", 96, true, 100)),
-        new PointsBreakdownResponse(38, 9, 49, 0, 0));
+        new PointsBreakdownResponse(38, 9, 49, 0, 0, 0));
   }
 }

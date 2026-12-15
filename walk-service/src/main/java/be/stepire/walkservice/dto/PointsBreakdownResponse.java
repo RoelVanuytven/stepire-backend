@@ -8,10 +8,12 @@ package be.stepire.walkservice.dto;
  * @param discoveryPoints extra voor straten die je voor het eerst wandelt (×2)
  * @param weatherPoints extra van de weerbonus (×1,5)
  * @param treasurePoints de schatkist (+50); null bij wandelingen van vóór 0.8.0
+ * @param groupPoints extra van de groepsbonus; null bij wandelingen van vóór 0.9.0
  */
 public record PointsBreakdownResponse(
     int basePoints,
     int fullStreetPoints,
     int discoveryPoints,
     int weatherPoints,
-    Integer treasurePoints) {}
+    Integer treasurePoints,
+    Integer groupPoints) {}

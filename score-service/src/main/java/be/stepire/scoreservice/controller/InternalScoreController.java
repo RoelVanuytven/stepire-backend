@@ -1,10 +1,13 @@
 package be.stepire.scoreservice.controller;
 
+import be.stepire.scoreservice.dto.MonthTotalsRequest;
 import be.stepire.scoreservice.dto.OwnerResponse;
 import be.stepire.scoreservice.dto.OwnersRequest;
+import be.stepire.scoreservice.dto.PlayerMonthTotal;
 import be.stepire.scoreservice.dto.PlayerTotalsResponse;
 import be.stepire.scoreservice.dto.ScoreWalkRequest;
 import be.stepire.scoreservice.dto.ScoreWalkResponse;
+import be.stepire.scoreservice.service.MonthTotalsService;
 import be.stepire.scoreservice.service.OwnerQueryService;
 import be.stepire.scoreservice.service.PlayerScoreService;
 import be.stepire.scoreservice.service.WalkScoringService;
@@ -33,6 +36,7 @@ public class InternalScoreController {
   private final WalkScoringService walkScoringService;
   private final OwnerQueryService ownerQueryService;
   private final PlayerScoreService playerScoreService;
+  private final MonthTotalsService monthTotalsService;
 
   /**
    * Berekent de punten van een wandeling (walk-service).
@@ -76,5 +80,16 @@ public class InternalScoreController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void deleteAllOfPlayer(@PathVariable String playerId) {
     playerScoreService.deleteAllOf(playerId);
+  }
+
+  /**
+   * Punten deze maand en rijk van een lijst spelers (group-service, ranking van verenigingen).
+   *
+   * @param request spelers en maand
+   * @return per speler zijn totalen
+   */
+  @PostMapping("/players/month-totals")
+  public List<PlayerMonthTotal> monthTotals(@Valid @RequestBody MonthTotalsRequest request) {
+    return monthTotalsService.totals(request);
   }
 }

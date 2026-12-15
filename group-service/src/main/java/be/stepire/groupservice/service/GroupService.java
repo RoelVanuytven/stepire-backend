@@ -6,10 +6,15 @@ import be.stepire.groupservice.exception.GroupNameTakenException;
 import be.stepire.groupservice.exception.NotGroupOwnerException;
 import be.stepire.groupservice.exception.OwnerCannotLeaveException;
 import be.stepire.groupservice.model.GroupMember;
+import be.stepire.groupservice.model.GroupWalk;
 import be.stepire.groupservice.model.WalkGroup;
 import be.stepire.groupservice.repository.GroupMemberRepository;
+import be.stepire.groupservice.repository.GroupWalkParticipantRepository;
+import be.stepire.groupservice.repository.GroupWalkPingRepository;
+import be.stepire.groupservice.repository.GroupWalkRepository;
 import be.stepire.groupservice.repository.WalkGroupRepository;
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,6 +38,9 @@ public class GroupService {
 
   private final WalkGroupRepository groupRepository;
   private final GroupMemberRepository memberRepository;
+  private final GroupWalkRepository walkRepository;
+  private final GroupWalkParticipantRepository participantRepository;
+  private final GroupWalkPingRepository pingRepository;
   private final GroupQueryService queryService;
   private final GroupNameValidator nameValidator;
   private final Clock clock;
@@ -85,6 +93,7 @@ public class GroupService {
   @Transactional
   public void delete(String playerId, String groupId) {
     WalkGroup group = ownedGroup(playerId, groupId);
+    deleteGroupWalks(group);
     memberRepository.deleteByGroup(group);
     groupRepository.delete(group);
   }
@@ -128,11 +137,23 @@ public class GroupService {
    */
   @Transactional
   public void deleteAllOf(String playerId) {
+    pingRepository.deleteByPlayerId(playerId);
+    participantRepository.deleteByPlayerId(playerId);
     for (WalkGroup group : groupRepository.findByOwnerId(playerId)) {
+      deleteGroupWalks(group);
       memberRepository.deleteByGroup(group);
       groupRepository.delete(group);
     }
     memberRepository.deleteByPlayerId(playerId);
+  }
+
+  private void deleteGroupWalks(WalkGroup group) {
+    List<GroupWalk> walks = walkRepository.findByGroup(group);
+    if (!walks.isEmpty()) {
+      pingRepository.deleteByGroupWalkIn(walks);
+      participantRepository.deleteByGroupWalkIn(walks);
+      walkRepository.deleteByGroup(group);
+    }
   }
 
   private WalkGroup ownedGroup(String playerId, String groupId) {

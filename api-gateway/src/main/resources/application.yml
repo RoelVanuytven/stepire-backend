@@ -127,6 +127,18 @@ spring:
                   args:
                     rate-limiter: "#{@playerRateLimiter}"
                     key-resolver: "#{@playerKeyResolver}"
+            # /group-walks/** -> /api/group-walks/** op de group-service (groepswandelingen). Token
+            # verplicht.
+            - id: group-service-walks
+              uri: http://${GROUP_SERVICE_BASEURL:localhost:8087}
+              predicates:
+                - Path=/group-walks/**
+              filters:
+                - RewritePath=/group-walks/(?<segment>.*), /api/group-walks/$\{segment}
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@playerRateLimiter}"
+                    key-resolver: "#{@playerKeyResolver}"
             # /api/internal/** heeft bewust GEEN route: die endpoints zijn enkel voor de services
             # onderling en mogen van buitenaf nooit bereikbaar zijn.
 

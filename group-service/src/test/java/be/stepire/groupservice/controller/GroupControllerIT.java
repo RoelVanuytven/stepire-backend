@@ -13,6 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import be.stepire.groupservice.TestcontainersConfiguration;
 import be.stepire.groupservice.dto.PlayerSummary;
 import be.stepire.groupservice.repository.GroupMemberRepository;
+import be.stepire.groupservice.repository.GroupWalkParticipantRepository;
+import be.stepire.groupservice.repository.GroupWalkPingRepository;
+import be.stepire.groupservice.repository.GroupWalkRepository;
 import be.stepire.groupservice.repository.WalkGroupRepository;
 import be.stepire.groupservice.service.PlayerClient;
 import java.util.Map;
@@ -41,11 +44,17 @@ class GroupControllerIT {
   @Autowired private JsonMapper jsonMapper;
   @Autowired private WalkGroupRepository groupRepository;
   @Autowired private GroupMemberRepository memberRepository;
+  @Autowired private GroupWalkRepository walkRepository;
+  @Autowired private GroupWalkParticipantRepository participantRepository;
+  @Autowired private GroupWalkPingRepository pingRepository;
 
   @MockitoBean private PlayerClient playerClient;
 
   @BeforeEach
   void emptyDatabaseAndKnownPlayers() {
+    pingRepository.deleteAll();
+    participantRepository.deleteAll();
+    walkRepository.deleteAll();
     memberRepository.deleteAll();
     groupRepository.deleteAll();
     when(playerClient.lookup(any()))

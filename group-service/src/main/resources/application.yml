@@ -20,6 +20,14 @@ stepire:
     auth-service-url: http://${AUTH_SERVICE_BASEURL:localhost:8081}
     timeout: PT3S
     max-results: 100
+    # Groepswandelingen en de ranking van verenigingen.
+    walks:
+      score-service-url: http://${SCORE_SERVICE_BASEURL:localhost:8085}
+      presence-meters: 40       # samen = binnen 40 m van elkaar (per minuut vergeleken)
+      presence-minutes: 15      # aanwezig = minstens 15 minuten samen
+      max-duration: PT6H        # een groepswandeling eindigt vanzelf na 6 uur
+      bonuses: [1.2, 1.35, 1.5] # groepsbonus voor 2, 3 en 4+ aanwezigen
+      time-zone: Europe/Brussels
 
 management:
   endpoints:

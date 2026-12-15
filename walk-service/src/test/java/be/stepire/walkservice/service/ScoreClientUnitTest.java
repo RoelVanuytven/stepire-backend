@@ -68,6 +68,7 @@ class ScoreClientUnitTest {
         TestWalks.START,
         TestWalks.START.plusSeconds(30),
         TestWalks.walk(null, 3).points(),
-        "NONE");
+        "NONE",
+        null);
   }
 }
