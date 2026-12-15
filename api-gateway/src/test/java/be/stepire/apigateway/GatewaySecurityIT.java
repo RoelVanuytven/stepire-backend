@@ -37,6 +37,7 @@ class GatewaySecurityIT {
     registry.add("WALK_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
     registry.add("SCORE_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
     registry.add("WEATHER_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
+    registry.add("GROUP_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
   }
 
   @BeforeEach
@@ -197,6 +198,19 @@ class GatewaySecurityIT {
         .expectStatus()
         .isUnauthorized();
     assertNull(STUB.lastPath());
+  }
+
+  @Test
+  void testGroupsWithTokenAreForwardedToGroupService() {
+    String token = TestTokens.create(TestTokens.SECRET, PLAYER_ID, Instant.now().plusSeconds(3600));
+
+    getWithToken("/groups?q=chiro&mine=true", token).expectStatus().isOk();
+    assertEquals("/api/groups", STUB.lastPath());
+    assertEquals("q=chiro&mine=true", STUB.lastQuery());
+    assertEquals(PLAYER_ID, STUB.lastPlayerId());
+
+    getWithToken("/groups/g-1", token).expectStatus().isOk();
+    assertEquals("/api/groups/g-1", STUB.lastPath());
   }
 
   @Test

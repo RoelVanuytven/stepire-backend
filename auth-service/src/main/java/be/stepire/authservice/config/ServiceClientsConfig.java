@@ -9,7 +9,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 /**
- * HTTP-clients naar de score- en de walk-service. Die praten enkel in het interne netwerk: de
+ * HTTP-clients naar de score-, walk- en group-service. Die praten enkel in het interne netwerk: de
  * gateway stuurt {@code /api/internal/**} nooit door.
  */
 @Configuration
@@ -39,6 +39,20 @@ public class ServiceClientsConfig {
   @Bean
   public RestClient walkRestClient(
       @Value("${stepire.services.walk-url}") String url,
+      @Value("${stepire.services.timeout}") Duration timeout) {
+    return client(url, timeout);
+  }
+
+  /**
+   * Client naar de group-service.
+   *
+   * @param url adres van de group-service
+   * @param timeout hoe lang we wachten
+   * @return de client
+   */
+  @Bean
+  public RestClient groupRestClient(
+      @Value("${stepire.services.group-url}") String url,
       @Value("${stepire.services.timeout}") Duration timeout) {
     return client(url, timeout);
   }
