@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.13.0
+  version: 0.14.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -581,6 +581,47 @@ paths:
       summary: Alle meldingen als gelezen markeren
       responses:
         "204": { description: Gelezen }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /notifications/devices:
+    post:
+      tags: [game]
+      summary: Deze gsm aanmelden voor pushmeldingen
+      description: >
+        De app stuurt het token van Firebase Cloud Messaging na het inloggen en telkens als
+        Firebase een nieuw token geeft. Meldingen (straat verloren, schild, jubileum …) komen dan
+        ook als push, buiten de stille uren (22:00–08:00, België) en hoogstens 24 uur na de
+        gebeurtenis. Een token dat al bij een andere speler stond, verhuist naar jou. Sinds 0.14.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeviceRequest" }
+      responses:
+        "204": { description: Aangemeld }
+        "400":
+          description: Token ontbreekt of is te lang (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /notifications/devices/{token}:
+    delete:
+      tags: [game]
+      summary: Deze gsm afmelden voor pushmeldingen (bij uitloggen)
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, maxLength: 512 } }
+      responses:
+        "204": { description: Afgemeld (ook als het token niet bestond) }
         "401":
           description: Geen of ongeldig token (UNAUTHORIZED)
           content:
@@ -1168,6 +1209,12 @@ components:
           allOf: [{ $ref: "#/components/schemas/StreetBirthday" }]
           nullable: true
         suggestUrl: { type: string, description: MapComplete (thema etymologie) op deze straat, example: "https://mapcomplete.org/etymology?z=18&lat=51.17&lon=5.17" }
+    DeviceRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, maxLength: 512, description: Token van Firebase Cloud Messaging }
+        platform: { type: string, nullable: true, enum: [android, ios], example: android }
     StorySuggestionRequest:
       type: object
       required: [namedAfter]

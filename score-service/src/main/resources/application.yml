@@ -56,6 +56,10 @@ stepire:
       nightly-cron: "0 5 3 * * *"   # elke nacht om 03:05 (tijdzone van de regels)
       jubilee-cron: "0 10 3 * * *"  # om 03:10: melding voor straten die morgen 100, 150, 200 … jaar jarig zijn
       golden-every: 150             # gouden straat (x3): 1 op 150 straten per dag; 0 = uit
+    # Pushmeldingen via Firebase Cloud Messaging. Het sleutelbestand van het serviceaccount staat
+    # enkel op de server (Kubernetes-Secret firebase-credentials); zonder bestand staat push uit.
+    push:
+      credentials-file: ${FIREBASE_CREDENTIALS_FILE:}
 
 management:
   endpoints:

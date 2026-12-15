@@ -8,6 +8,7 @@ import be.stepire.scoreservice.repository.GameEventRepository;
 import be.stepire.scoreservice.repository.PlayerDayRepository;
 import be.stepire.scoreservice.repository.PlayerShieldRepository;
 import be.stepire.scoreservice.repository.PlayerStatsRepository;
+import be.stepire.scoreservice.repository.PushDeviceRepository;
 import be.stepire.scoreservice.repository.ScoredWalkRepository;
 import be.stepire.scoreservice.repository.StreetScoreRepository;
 import be.stepire.scoreservice.repository.TreasureRepository;
@@ -36,6 +37,7 @@ public class PlayerScoreService {
   private final GameEventRepository eventRepository;
   private final TreasureRepository treasureRepository;
   private final PlayerStatsRepository statsRepository;
+  private final PushDeviceRepository deviceRepository;
   private final OwnershipService ownershipService;
   private final Clock clock;
   private final ApplicationEventPublisher events;
@@ -55,6 +57,7 @@ public class PlayerScoreService {
     eventRepository.deleteByPlayerId(playerId);
     treasureRepository.deleteByPlayerId(playerId);
     statsRepository.deleteById(playerId);
+    deviceRepository.deleteByPlayerId(playerId);
     scoreRepository.flush();
     Set<RankingArea> changedAreas = new LinkedHashSet<>();
     for (StreetScore score : scores) {
