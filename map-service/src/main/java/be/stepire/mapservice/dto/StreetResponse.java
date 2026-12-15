@@ -16,6 +16,8 @@ import com.fasterxml.jackson.annotation.JsonRawValue;
  * @param lines lijst van lijnen; elke lijn is een lijst [lon, lat]-punten
  * @param ownerName naam van de eigenaar, of null als de straat nog vrij is (vanaf fase 4)
  * @param ownerColor kleur van de eigenaar als #RRGGBB, of null
+ * @param provinceId provincie (slug, bv. antwerpen) voor de rankings
+ * @param golden de straat is vandaag goud (x3 punten)
  */
 public record StreetResponse(
     String streetId,
@@ -25,4 +27,6 @@ public record StreetResponse(
     int lengthMeters,
     @JsonRawValue String lines,
     String ownerName,
-    String ownerColor) {}
+    String ownerColor,
+    String provinceId,
+    boolean golden) {}

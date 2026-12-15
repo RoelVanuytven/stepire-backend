@@ -15,9 +15,12 @@ public class StreetMapper {
    *
    * @param street de straat
    * @param owner de eigenaar, of null als de straat vrij is
+   * @param provinceId provincie van de straat, of null
+   * @param golden de straat is vandaag goud
    * @return de straat voor de app
    */
-  public StreetResponse toResponse(Street street, OwnerInfo owner) {
+  public StreetResponse toResponse(
+      Street street, OwnerInfo owner, String provinceId, boolean golden) {
     return new StreetResponse(
         street.getStreetId(),
         street.getName(),
@@ -26,6 +29,8 @@ public class StreetMapper {
         street.getLengthMeters(),
         street.getGeometry(),
         owner == null ? null : owner.playerName(),
-        owner == null ? null : owner.color());
+        owner == null ? null : owner.color(),
+        provinceId,
+        golden);
   }
 }

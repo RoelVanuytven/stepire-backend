@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.11.0
+  version: 0.12.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -330,17 +330,18 @@ paths:
   /rankings/{level}/{areaId}:
     get:
       tags: [rankings]
-      summary: Ranking van een straat, deelgemeente of gemeente
+      summary: Ranking van een straat, deelgemeente, gemeente, provincie of het land
       description: >
         Hoogstens 100 spelers, de beste eerst. Rijk = totale lengte van de straten in jouw kleur
         binnen het gebied; punten = alle punten binnen het gebied. De nummer 1 op rijk krijgt de
-        titel van het gebied (Eigenaar, Baron, Burgemeester), ook als je op punten sorteert. Een
-        gebied zonder punten geeft een lege lijst.
+        titel van het gebied (Eigenaar, Baron, Burgemeester, Gouverneur, Koning), ook als je op
+        punten sorteert. Provincie: areaId = provinceId (bv. antwerpen, sinds 0.12.0); land:
+        areaId = be. Een gebied zonder punten geeft een lege lijst.
       parameters:
         - name: level
           in: path
           required: true
-          schema: { type: string, enum: [street, district, municipality] }
+          schema: { type: string, enum: [street, district, municipality, province, country] }
         - name: areaId
           in: path
           required: true
@@ -396,6 +397,88 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "401":
           description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /players/report:
+    post:
+      tags: [players]
+      summary: Meldknop voor een ongepaste spelersnaam
+      description: >
+        Per melder en speler één melding (een tweede keer is geen fout). Een beheerder bekijkt de
+        meldingen in de databank (tabel player_report).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [playerName]
+              properties:
+                playerName: { type: string, maxLength: 40, example: Scheldnaam123 }
+                reason: { type: string, maxLength: 200, nullable: true }
+      responses:
+        "204": { description: Gemeld }
+        "400":
+          description: Je eigen naam (CANNOT_REPORT_SELF) of ongeldige invoer (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Speler bestaat niet (PLAYER_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /badges:
+    get:
+      tags: [game]
+      summary: Jouw badges (behaald of niet, met je vordering)
+      responses:
+        "200":
+          description: De 9 badges in een vaste volgorde
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/BadgeResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /weather/radar:
+    get:
+      tags: [weather]
+      summary: Het nieuwste radarbeeld als kaarttegels
+      description: >
+        De app haalt de tegels (256 px) zelf bij LibreWXR met tileUrl; toon de bronvermelding.
+      responses:
+        "200":
+          description: Radarbeeld
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tileUrl, time, attribution]
+                properties:
+                  tileUrl: { type: string, example: "https://api.librewxr.net/v2/radar/1734256800/256/{z}/{x}/{y}/2/1_0.png" }
+                  time: { type: string, format: date-time }
+                  attribution: { type: string, example: "Radar: LibreWXR (CC-BY-4.0)" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503":
+          description: Geen radarbeeld (RADAR_UNAVAILABLE)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -893,6 +976,7 @@ components:
       properties:
         municipalityId: { type: string, example: balen }
         name: { type: string, example: Balen }
+        provinceId: { type: string, nullable: true, description: "Provincie (sinds 0.12.0)", example: antwerpen }
         center:
           type: array
           description: Midden van de gemeente als [lon, lat]; de app kan ernaartoe springen
@@ -942,6 +1026,12 @@ components:
           description: Eigenaar van de straat; null zolang ze vrij is (eigenaars komen in fase 4)
           example: StapGraaf42
         ownerColor: { type: string, nullable: true, example: "#C4552D" }
+        provinceId: { type: string, nullable: true, description: "Provincie (sinds 0.12.0)", example: antwerpen }
+        golden:
+          type: boolean
+          description: >-
+            Vandaag een gouden straat: x3 punten (sinds 0.12.0). Elke dag ±1 op 150 straten, een
+            vaste rekensom op streetId en datum (Europe/Brussels).
     GpsPoint:
       type: object
       required: [lat, lon, time, accuracyMeters]
@@ -1035,6 +1125,7 @@ components:
             weatherPoints: { type: integer, description: "Extra van de weerbonus (x1,5)", example: 0 }
             treasurePoints: { type: integer, nullable: true, description: "Schatkist gevonden (+50, sinds 0.8.0)", example: 0 }
             groupPoints: { type: integer, nullable: true, description: "Extra van de groepsbonus (sinds 0.9.0)", example: 0 }
+            goldenPoints: { type: integer, nullable: true, description: "Extra voor een gouden straat, x3 (sinds 0.12.0)", example: 0 }
         groupSize:
           type: integer
           nullable: true
@@ -1160,6 +1251,16 @@ components:
           type: array
           description: "De lus als [lon, lat]-punten; eerste = laatste punt"
           items: { type: array, items: { type: number, format: double }, minItems: 2, maxItems: 2 }
+    BadgeResponse:
+      type: object
+      required: [badgeId, name, description, earned, progress, target]
+      properties:
+        badgeId: { type: string, enum: [ONTDEKKER, VEROVERAAR, STRAATKENNER, TROUW, REGENRIDDER, IJSBEER, PLOEGSPELER, SCHATZOEKER, GOUDZOEKER] }
+        name: { type: string, example: Ontdekker }
+        description: { type: string, example: Wandel in 25 verschillende straten }
+        earned: { type: boolean }
+        progress: { type: integer, example: 12 }
+        target: { type: integer, example: 25 }
     GroupRequest:
       type: object
       required: [name]

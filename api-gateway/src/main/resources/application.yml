@@ -93,12 +93,13 @@ spring:
                   args:
                     rate-limiter: "#{@playerRateLimiter}"
                     key-resolver: "#{@playerKeyResolver}"
-            # /notifications en /treasure -> /api/... op de score-service (meldingen en schatkist).
+            # /notifications, /treasure en /badges -> /api/... op de score-service (meldingen,
+            # schatkist en badges).
             # Token verplicht.
             - id: score-service-game
               uri: http://${SCORE_SERVICE_BASEURL:localhost:8085}
               predicates:
-                - Path=/notifications/**, /notifications, /treasure
+                - Path=/notifications/**, /notifications, /treasure, /badges
               filters:
                 - RewritePath=/(?<segment>.*), /api/$\{segment}
                 - name: RequestRateLimiter

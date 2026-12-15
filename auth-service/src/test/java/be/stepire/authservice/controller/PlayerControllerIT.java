@@ -16,6 +16,7 @@ import be.stepire.authservice.dto.MunicipalityEmpire;
 import be.stepire.authservice.dto.PlayerTotals;
 import be.stepire.authservice.dto.ShieldStatus;
 import be.stepire.authservice.model.Player;
+import be.stepire.authservice.repository.PlayerReportRepository;
 import be.stepire.authservice.repository.PlayerRepository;
 import java.time.Instant;
 import java.util.List;
@@ -35,9 +36,11 @@ class PlayerControllerIT extends AbstractIT {
   private static final String OTHER_ID = "99999999-8888-7777-6666-555555555555";
 
   @Autowired private PlayerRepository playerRepository;
+  @Autowired private PlayerReportRepository reportRepository;
 
   @BeforeEach
   void setUp() {
+    reportRepository.deleteAll();
     playerRepository.deleteAll();
     playerRepository.save(newPlayer(PLAYER_ID, "StapGraaf42", "stap@example.com"));
     playerRepository.save(newPlayer(OTHER_ID, "AndereSpeler", "ander@example.com"));
@@ -158,5 +161,48 @@ class PlayerControllerIT extends AbstractIT {
         .thirteenOrOlder(true)
         .createdAt(Instant.parse("2027-01-01T10:00:00Z"))
         .build();
+  }
+
+  @Test
+  void testReportAnotherPlayerNameOnce() throws Exception {
+    String body = "{\"playerName\":\"anderespeler\",\"reason\":\"scheldwoord\"}";
+
+    mockMvc
+        .perform(
+            post("/api/players/report")
+                .header(PlayerController.PLAYER_ID_HEADER, PLAYER_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(
+            post("/api/players/report")
+                .header(PlayerController.PLAYER_ID_HEADER, PLAYER_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isNoContent());
+
+    assertEquals(1, reportRepository.count());
+    assertEquals("AndereSpeler", reportRepository.findAll().getFirst().getPlayerName());
+  }
+
+  @Test
+  void testReportUnknownOrOwnNameFails() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/players/report")
+                .header(PlayerController.PLAYER_ID_HEADER, PLAYER_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"playerName\":\"Niemand\"}"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("PLAYER_NOT_FOUND"));
+    mockMvc
+        .perform(
+            post("/api/players/report")
+                .header(PlayerController.PLAYER_ID_HEADER, PLAYER_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"playerName\":\"StapGraaf42\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("CANNOT_REPORT_SELF"));
   }
 }
