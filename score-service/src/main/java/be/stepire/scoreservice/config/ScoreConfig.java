@@ -10,7 +10,7 @@ import org.springframework.web.client.RestClient;
 
 /** Zet de instellingen, de spelregels en de HTTP-clients naar de andere services klaar. */
 @Configuration
-@EnableConfigurationProperties(ScoreProperties.class)
+@EnableConfigurationProperties({ScoreProperties.class, RankingProperties.class})
 public class ScoreConfig {
 
   /**

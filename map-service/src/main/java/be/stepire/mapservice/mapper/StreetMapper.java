@@ -10,7 +10,8 @@ import org.springframework.stereotype.Component;
 public class StreetMapper {
 
   /**
-   * Zet een straat om, met haar eigenaar (uit de score-service).
+   * Zet een straat om, met haar eigenaar (uit de score-service). De deelgemeente moet mee opgehaald
+   * zijn (zie {@code StreetRepository#findInBounds}) voor de sleutel van de gemeente.
    *
    * @param street de straat
    * @param owner de eigenaar, of null als de straat vrij is
@@ -21,6 +22,7 @@ public class StreetMapper {
         street.getStreetId(),
         street.getName(),
         street.getDistrictId(),
+        street.getDistrict() == null ? null : street.getDistrict().getMunicipalityId(),
         street.getLengthMeters(),
         street.getGeometry(),
         owner == null ? null : owner.playerName(),

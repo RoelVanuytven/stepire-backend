@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import be.stepire.scoreservice.dto.StreetArea;
 import be.stepire.scoreservice.model.StreetOwner;
 import be.stepire.scoreservice.model.StreetScore;
 import be.stepire.scoreservice.repository.StreetOwnerRepository;
@@ -24,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class OwnershipServiceUnitTest {
 
   private static final String STREET = "dorp-kerkstraat";
+  private static final StreetArea AREA = new StreetArea(STREET, "dorp-centrum", "dorp", 202);
   private static final Instant EARLY = Instant.parse("2026-12-14T09:00:00Z");
   private static final Instant LATE = Instant.parse("2026-12-14T10:00:00Z");
   private static final Instant NOW = Instant.parse("2026-12-14T11:00:00Z");
@@ -44,13 +46,15 @@ class OwnershipServiceUnitTest {
         .thenReturn(List.of(score("a", 40, EARLY), score("b", 55, LATE)));
     when(ownerRepository.findById(STREET)).thenReturn(Optional.empty());
 
-    Optional<String> owner = service.recompute(STREET, 202, NOW);
+    Optional<String> owner = service.recompute(AREA, NOW);
 
     assertEquals(Optional.of("b"), owner);
     ArgumentCaptor<StreetOwner> saved = ArgumentCaptor.forClass(StreetOwner.class);
     verify(ownerRepository).save(saved.capture());
     assertEquals(55, saved.getValue().getPoints());
     assertEquals(202, saved.getValue().getLengthMeters());
+    assertEquals("dorp-centrum", saved.getValue().getDistrictId());
+    assertEquals("dorp", saved.getValue().getMunicipalityId());
     assertEquals(NOW, saved.getValue().getSince());
   }
 
@@ -60,7 +64,7 @@ class OwnershipServiceUnitTest {
         .thenReturn(List.of(score("b", 50, LATE), score("a", 50, EARLY)));
     when(ownerRepository.findById(STREET)).thenReturn(Optional.empty());
 
-    assertEquals(Optional.of("a"), service.recompute(STREET, 202, NOW));
+    assertEquals(Optional.of("a"), service.recompute(AREA, NOW));
   }
 
   @Test
@@ -70,7 +74,7 @@ class OwnershipServiceUnitTest {
     when(scoreRepository.findByStreetId(STREET)).thenReturn(List.of(score("a", 75, LATE)));
     when(ownerRepository.findById(STREET)).thenReturn(Optional.of(current));
 
-    service.recompute(STREET, 202, NOW);
+    service.recompute(AREA, NOW);
 
     assertEquals(EARLY, current.getSince());
     assertEquals(75, current.getPoints());
@@ -81,7 +85,7 @@ class OwnershipServiceUnitTest {
   void testNoPointsLeftMakesStreetFree() {
     when(scoreRepository.findByStreetId(STREET)).thenReturn(List.of());
 
-    assertTrue(service.recompute(STREET, 202, NOW).isEmpty());
+    assertTrue(service.recompute(AREA, NOW).isEmpty());
     verify(ownerRepository).deleteById(STREET);
   }
 

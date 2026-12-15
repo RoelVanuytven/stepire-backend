@@ -19,6 +19,15 @@ import java.util.List;
  */
 public final class TestStreets {
 
+  /** De gemeente van alle teststraten. */
+  public static final String DORP = "dorp";
+
+  /** Deelgemeente van de Kerkstraat en de Dorpsstraat. */
+  public static final String CENTRUM = "dorp-centrum";
+
+  /** Deelgemeente van de Molenweg. */
+  public static final String MOLEN = "dorp-molen";
+
   /** Breedtegraad van de Kerkstraat. */
   public static final double KERK_LAT = 51.1700;
 
@@ -31,16 +40,32 @@ public final class TestStreets {
   /** Kerkstraat: 202 m, west-oost. */
   public static final MapStreet KERKSTRAAT =
       new MapStreet(
-          "dorp-kerkstraat", "Kerkstraat", 202, List.of(line(WEST, KERK_LAT, EAST, KERK_LAT)));
+          "dorp-kerkstraat",
+          "Kerkstraat",
+          CENTRUM,
+          DORP,
+          202,
+          List.of(line(WEST, KERK_LAT, EAST, KERK_LAT)));
 
   /** Molenweg: evenwijdig, 100 m noordelijker. */
   public static final MapStreet MOLENWEG =
-      new MapStreet("dorp-molenweg", "Molenweg", 202, List.of(line(WEST, 51.1709, EAST, 51.1709)));
+      new MapStreet(
+          "dorp-molenweg",
+          "Molenweg",
+          MOLEN,
+          DORP,
+          202,
+          List.of(line(WEST, 51.1709, EAST, 51.1709)));
 
   /** Dorpsstraat: noord-zuid door het midden van de Kerkstraat. */
   public static final MapStreet DORPSSTRAAT =
       new MapStreet(
-          "dorp-dorpsstraat", "Dorpsstraat", 222, List.of(line(5.1715, 51.1690, 5.1715, 51.1710)));
+          "dorp-dorpsstraat",
+          "Dorpsstraat",
+          CENTRUM,
+          DORP,
+          222,
+          List.of(line(5.1715, 51.1690, 5.1715, 51.1710)));
 
   /** Maandag 14 december 2026, 10:00 in België. */
   public static final Instant MONDAY = Instant.parse("2026-12-14T09:00:00Z");

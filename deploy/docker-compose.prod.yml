@@ -96,12 +96,15 @@ services:
       SCORE_SERVICE_BASEURL: score-service:8085
       JAVA_TOOL_OPTIONS: -Xmx384m
 
-  # Punten en eigenaars (databank stepire_score in dezelfde MySQL-server).
+  # Punten, eigenaars en rankings (databank stepire_score in dezelfde MySQL-server; rankings
+  # als sorted sets in Redis).
   score-service:
     image: ${DOCKER_USER:-roelvanuytven}/stepire-score-service:latest
     restart: unless-stopped
     depends_on:
       mysql-auth:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     environment:
       MYSQL_DB_HOST: mysql-auth
@@ -110,6 +113,7 @@ services:
       MYSQL_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MAP_SERVICE_BASEURL: map-service:8082
       AUTH_SERVICE_BASEURL: auth-service:8081
+      REDIS_HOST: redis
       JAVA_TOOL_OPTIONS: -Xmx512m
 
   api-gateway:
@@ -119,10 +123,12 @@ services:
       - auth-service
       - map-service
       - walk-service
+      - score-service
     environment:
       AUTH_SERVICE_BASEURL: auth-service:8081
       MAP_SERVICE_BASEURL: map-service:8082
       WALK_SERVICE_BASEURL: walk-service:8084
+      SCORE_SERVICE_BASEURL: score-service:8085
       JWT_SECRET: ${JWT_SECRET}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*}
       JAVA_TOOL_OPTIONS: -Xmx384m

@@ -13,13 +13,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Basis voor alle integratietests: de hele service met een echte MySQL in een container. De
+ * Basis voor alle integratietests: de hele service met een echte MySQL en Redis in containers. De
  * map-service (straten) en de auth-service (namen) zijn nagemaakt; de straten komen uit {@link
- * TestStreets}. Elke test begint met een lege databank.
+ * TestStreets}. Elke test begint met een lege databank en een lege Redis.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -31,6 +33,8 @@ public abstract class AbstractIT {
   @Autowired protected StreetOwnerRepository ownerRepository;
   @Autowired protected ScoredWalkRepository scoredWalkRepository;
 
+  @Autowired protected StringRedisTemplate redis;
+
   @MockitoBean protected MapClient mapClient;
   @MockitoBean protected PlayerClient playerClient;
 
@@ -39,6 +43,12 @@ public abstract class AbstractIT {
     scoreRepository.deleteAll();
     ownerRepository.deleteAll();
     scoredWalkRepository.deleteAll();
+    redis.execute(
+        (RedisCallback<Void>)
+            connection -> {
+              connection.serverCommands().flushAll();
+              return null;
+            });
     when(mapClient.streetsAround(any())).thenReturn(TestStreets.all());
   }
 }

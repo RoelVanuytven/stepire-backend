@@ -65,6 +65,7 @@ class MapControllerIT extends AbstractIT {
         .andExpect(jsonPath("$[0].streetId").value("testgem-westdorp-kerkstraat"))
         .andExpect(jsonPath("$[0].name").value("Kerkstraat"))
         .andExpect(jsonPath("$[0].districtId").value("testgem-westdorp"))
+        .andExpect(jsonPath("$[0].municipalityId").value("testgem"))
         .andExpect(jsonPath("$[0].lengthMeters").isNumber())
         .andExpect(jsonPath("$[0].lines", hasSize(2)))
         .andExpect(jsonPath("$[0].lines[0][0][0]").value(5.02))
@@ -163,6 +164,7 @@ class MapControllerIT extends AbstractIT {
         .andExpect(jsonPath("$", hasSize(1)))
         .andExpect(jsonPath("$[0].lengthMeters").isNumber())
         .andExpect(jsonPath("$[0].lines", hasSize(2)))
+        .andExpect(jsonPath("$[0].municipalityId").value("testgem"))
         .andExpect(jsonPath("$[0].ownerName").value(nullValue()));
     verifyNoInteractions(ownerClient);
   }

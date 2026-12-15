@@ -1,6 +1,8 @@
 package be.stepire.scoreservice.repository;
 
+import be.stepire.scoreservice.dto.PlayerTotal;
 import be.stepire.scoreservice.model.StreetOwner;
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -16,4 +18,37 @@ public interface StreetOwnerRepository extends JpaRepository<StreetOwner, String
    */
   @Query("select coalesce(sum(o.lengthMeters), 0) from StreetOwner o where o.playerId = :playerId")
   long sumLengthByPlayerId(@Param("playerId") String playerId);
+
+  /**
+   * Rijk per speler in één straat: enkel de eigenaar, met de lengte van de straat.
+   *
+   * @param streetId de straat
+   * @return de eigenaar met de lengte, of een lege lijst als de straat vrij is
+   */
+  @Query(
+      "select new be.stepire.scoreservice.dto.PlayerTotal(o.playerId, sum(o.lengthMeters))"
+          + " from StreetOwner o where o.streetId = :areaId group by o.playerId")
+  List<PlayerTotal> sumLengthPerPlayerInStreet(@Param("areaId") String streetId);
+
+  /**
+   * Rijk per speler in een deelgemeente.
+   *
+   * @param districtId de deelgemeente
+   * @return per speler de lengte van zijn straten daar
+   */
+  @Query(
+      "select new be.stepire.scoreservice.dto.PlayerTotal(o.playerId, sum(o.lengthMeters))"
+          + " from StreetOwner o where o.districtId = :areaId group by o.playerId")
+  List<PlayerTotal> sumLengthPerPlayerInDistrict(@Param("areaId") String districtId);
+
+  /**
+   * Rijk per speler in een gemeente.
+   *
+   * @param municipalityId de gemeente
+   * @return per speler de lengte van zijn straten daar
+   */
+  @Query(
+      "select new be.stepire.scoreservice.dto.PlayerTotal(o.playerId, sum(o.lengthMeters))"
+          + " from StreetOwner o where o.municipalityId = :areaId group by o.playerId")
+  List<PlayerTotal> sumLengthPerPlayerInMunicipality(@Param("areaId") String municipalityId);
 }

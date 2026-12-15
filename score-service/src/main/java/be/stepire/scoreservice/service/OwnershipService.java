@@ -1,5 +1,6 @@
 package be.stepire.scoreservice.service;
 
+import be.stepire.scoreservice.dto.StreetArea;
 import be.stepire.scoreservice.model.StreetOwner;
 import be.stepire.scoreservice.model.StreetScore;
 import be.stepire.scoreservice.repository.StreetOwnerRepository;
@@ -40,12 +41,12 @@ public class OwnershipService {
   /**
    * Berekent de eigenaar opnieuw uit de punten en bewaart hem. Moet binnen een transactie lopen.
    *
-   * @param streetId de straat
-   * @param lengthMeters lengte van de straat (telt mee in het rijk)
+   * @param street de straat met haar lengte (telt mee in het rijk) en gebieden (voor de rankings)
    * @param now tijdstip, voor "eigenaar sinds"
    * @return de nieuwe eigenaar, of leeg als niemand nog punten heeft
    */
-  public Optional<String> recompute(String streetId, int lengthMeters, Instant now) {
+  public Optional<String> recompute(StreetArea street, Instant now) {
+    String streetId = street.streetId();
     Optional<StreetScore> best =
         scoreRepository.findByStreetId(streetId).stream()
             .filter(score -> score.getPoints() > 0)
@@ -65,7 +66,9 @@ public class OwnershipService {
               .build();
     }
     owner.setPoints(winner.getPoints());
-    owner.setLengthMeters(lengthMeters);
+    owner.setLengthMeters(street.lengthMeters());
+    owner.setDistrictId(street.districtId());
+    owner.setMunicipalityId(street.municipalityId());
     ownerRepository.save(owner);
     return Optional.of(winner.getPlayerId());
   }

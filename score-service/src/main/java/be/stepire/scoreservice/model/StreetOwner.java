@@ -21,7 +21,11 @@ import lombok.Setter;
 @Entity
 @Table(
     name = "street_owner",
-    indexes = @Index(name = "idx_street_owner_player", columnList = "player_id"))
+    indexes = {
+      @Index(name = "idx_street_owner_player", columnList = "player_id"),
+      @Index(name = "idx_street_owner_district", columnList = "district_id"),
+      @Index(name = "idx_street_owner_municipality", columnList = "municipality_id")
+    })
 @Getter
 @Setter
 @Builder
@@ -37,6 +41,14 @@ public class StreetOwner {
   /** De eigenaar (UUID uit de auth-service). */
   @Column(name = "player_id", nullable = false, length = 36)
   private String playerId;
+
+  /** De deelgemeente van de straat (sleutel uit de map-service); voor de rankings. */
+  @Column(name = "district_id", length = 100)
+  private String districtId;
+
+  /** De gemeente van de straat (sleutel uit de map-service); voor de rankings. */
+  @Column(name = "municipality_id", length = 100)
+  private String municipalityId;
 
   /** Punten van de eigenaar in deze straat. */
   @Column(nullable = false)
