@@ -66,7 +66,7 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | GET | `/map/municipalities` | ja | Ingeladen gemeenten met hun deelgemeenten en middelpunt |
 | GET | `/map/streets?bbox=minLon,minLat,maxLon,maxLat` | ja | Straten in een gebied (hoogstens ±7 x 7 km), met naam en kleur van de eigenaar |
 | GET | `/map/municipalities/{municipalityId}/streets` | ja | Alle straten van één gemeente (Download mijn gemeente, offline) |
-| GET | `/map/loops?lat=&lon=&km=` | ja | Lusplanner: hoogstens 3 lussen rond een plaats, met verwachte punten |
+| GET | `/map/loops?lat=&lon=&km=` of `&minPoints=` | ja | Lusplanner: hoogstens 3 lussen rond een plaats, op lengte (bv. 3,7 km) of op een puntendoel, met verwachte punten |
 | GET | `/map/streets/{streetId}/story` | ja | Straatverhaal: naar wie de straat genoemd is (op slot tot je er wandelde) |
 | POST | `/map/streets/{streetId}/story-suggestions` | ja | Zelf voorstellen naar wie de straat genoemd is (een beheerder keurt goed) |
 | POST | `/walks` | ja | Wandeling doorsturen; geeft punten en veroverde straten |
@@ -219,7 +219,8 @@ Radardata © LibreWXR (CC-BY-4.0) en EUMETNET OPERA; weerdata © MET Norway (CC-
 
 ### Hoe de lusplanner werkt
 
-`GET /map/loops?lat&lon&km` (map-service, eigen algoritme, geen externe routedienst):
+`GET /map/loops?lat&lon&km` of `GET /map/loops?lat&lon&minPoints` (map-service, eigen algoritme,
+geen externe routedienst):
 
 1. Het stratennet uit onze eigen databank wordt een graaf (`StreetGraph`).
 2. In 8 richtingen zoekt de planner een driehoek terug naar het vertrekpunt, telkens met
@@ -227,6 +228,10 @@ Radardata © LibreWXR (CC-BY-4.0) en EUMETNET OPERA; weerdata © MET Norway (CC-
    weg terugkeert.
 3. Elke lus krijgt een verwachte score met de gewone spelregels (nieuwe straten x2; daarvoor
    vraagt de map-service aan de score-service welke straten je al kent). De beste 3 gaan terug.
+4. Op punten (`minPoints`, sinds 0.15.0) probeert `LoopSelector` 5 lengtes, van "op zijn best"
+   (10 m = 2,5 punten) tot "op zijn slechtst" (10 m = 1 punt, +30% marge), binnen 0,5–15 km. De
+   kortste lussen die het doel halen gaan terug; haalt geen enkele het, dan die met de meeste
+   punten.
 
 ### Could-items
 

@@ -21,7 +21,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Lussen voorstellen rond de speler: haalt de straten rond de start, hun eigenaars en welke de
- * speler al kent, en laat de {@link LoopPlanner} rekenen.
+ * speler al kent, en laat de {@link LoopPlanner} rekenen. Op punten probeert de {@link
+ * LoopSelector} enkele lengtes en kiest de lussen.
  */
 @Service
 @RequiredArgsConstructor
@@ -35,32 +36,56 @@ public class LoopService {
   private final StreetRepository streetRepository;
   private final OwnerClient ownerClient;
   private final LoopPlanner loopPlanner;
+  private final LoopSelector loopSelector;
   private final JsonMapper jsonMapper;
 
   /**
-   * Hoogstens 3 lussen rond een plaats.
+   * Hoogstens 3 lussen rond een plaats: op lengte ({@code km}) of op punten ({@code minPoints}).
    *
    * @param playerId de speler (voor nieuw en eigen straten)
    * @param lat breedtegraad van de start
    * @param lon lengtegraad van de start
-   * @param km gewenste lengte in km (1 tot 15; leeg = 4)
+   * @param km gewenste lengte in km (0,5 tot 15; leeg = 4)
+   * @param minPoints minstens zoveel verwachte punten (10 tot 3000), in plaats van km
    * @return de lussen, de beste eerst (leeg als er geen straten in de buurt liggen)
    */
   @Transactional(readOnly = true)
-  public List<LoopResponse> plan(String playerId, Double lat, Double lon, Double km) {
-    double length = km == null ? DEFAULT_KM : km;
+  public List<LoopResponse> plan(
+      String playerId, Double lat, Double lon, Double km, Integer minPoints) {
     if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
       throw new InvalidLoopRequestException();
     }
-    if (length < 1 || length > 15) {
+    GeoPoint start = new GeoPoint(lon, lat);
+    if (minPoints != null) {
+      if (km != null
+          || minPoints < LoopSelector.MIN_POINTS
+          || minPoints > LoopSelector.MAX_POINTS) {
+        throw new InvalidLoopRequestException();
+      }
+      List<Double> lengths = loopSelector.lengthsFor(minPoints);
+      Area area = area(playerId, start, lengths.getLast());
+      List<PlannedLoop> candidates = new ArrayList<>();
+      for (double target : lengths) {
+        candidates.addAll(loopPlanner.plan(area.graph(), start, target, area.values()));
+      }
+      return responses(loopSelector.forPoints(candidates, minPoints));
+    }
+    double target = (km == null ? DEFAULT_KM : km) * 1000;
+    if (target < LoopSelector.MIN_METERS || target > LoopSelector.MAX_METERS) {
       throw new InvalidLoopRequestException();
     }
-    double target = length * 1000;
-    double reach = target / 2.4 + 300;
+    Area area = area(playerId, start, target);
+    return responses(loopPlanner.plan(area.graph(), start, target, area.values()));
+  }
+
+  /** Het stratennet rond de start, groot genoeg voor een lus van {@code targetMeters}. */
+  private Area area(String playerId, GeoPoint start, double targetMeters) {
+    double reach = targetMeters / 2.4 + 300;
     double dLat = reach / METERS_PER_DEGREE;
-    double dLon = reach / (METERS_PER_DEGREE * Math.cos(Math.toRadians(lat)));
+    double dLon = reach / (METERS_PER_DEGREE * Math.cos(Math.toRadians(start.lat())));
     List<Street> streets =
-        streetRepository.findInBounds(lon - dLon, lat - dLat, lon + dLon, lat + dLat);
+        streetRepository.findInBounds(
+            start.lon() - dLon, start.lat() - dLat, start.lon() + dLon, start.lat() + dLat);
     List<String> ids = streets.stream().map(Street::getStreetId).toList();
     Map<String, OwnerInfo> owners = ownerClient.owners(ids);
     Set<String> known = ownerClient.knownStreets(playerId, ids);
@@ -82,8 +107,10 @@ public class LoopService {
               !known.contains(street.getStreetId()),
               owner != null && playerId.equals(owner.playerId())));
     }
-    List<PlannedLoop> loops =
-        loopPlanner.plan(StreetGraph.of(lines), new GeoPoint(lon, lat), target, values);
+    return new Area(StreetGraph.of(lines), values);
+  }
+
+  private List<LoopResponse> responses(List<PlannedLoop> loops) {
     List<LoopResponse> responses = new ArrayList<>();
     for (int i = 0; i < loops.size(); i++) {
       PlannedLoop loop = loops.get(i);
@@ -112,4 +139,7 @@ public class LoopService {
     }
     return lines;
   }
+
+  /** Het stratennet en wat elke straat waard is. */
+  private record Area(StreetGraph graph, Map<String, StreetValue> values) {}
 }
