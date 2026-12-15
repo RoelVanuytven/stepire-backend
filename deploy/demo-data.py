@@ -22,9 +22,17 @@ Wat het doet:
      dagtotalen voor de maandscore van verenigingen, een schild (7 actieve dagen), een nep-speler
      die een straat van de speler afpakt (melding "... heeft de ... veroverd") en de schatkist
      van vandaag in de vrije straat, zodat de echte wandeling ze vindt
+  8. straatverhalen (mag ook opnieuw draaien): een wandeling langs de dichtste straat met een
+     verhaal en echte datums (verhaal ontgrendeld) en, voor de demo, een gebeurtenis van
+     precies 100 jaar geleden op vandaag in de dichtste andere verhaalstraat (jarig, x5). Wie
+     de video een andere dag opneemt, draait het script die dag opnieuw.
+
+Is er geen vrije straat die aan de gekozen straat raakt, dan wordt de dichtste vrije straat
+gekozen; `--live <straatnaam>` kiest ze zelf.
 
 `--remove` verwijdert de nep-spelers met al hun wandelingen, punten en groepen (zoals
-"Account verwijderen" in de app), de demowandelingen van de speler en het demoschild. Punten
+"Account verwijderen" in de app), de demowandelingen van de speler, het demoschild en de
+demodatum bij de straatverhalen. Punten
 van verwijderde wandelingen blijven staan, zoals in de app.
 """
 
@@ -46,6 +54,9 @@ PORTS = {"auth-service": 8081, "map-service": 8082, "walk-service": 8084, "score
          "weather-service": 8086, "group-service": 8087}
 BRUSSELS = ZoneInfo("Europe/Brussels")
 SCORE_DB = "stepire_score"
+MAP_DB = "stepire_map"
+STORY_WALK = ("Op zoek naar straatverhalen", "Wie was deze straat eigenlijk?")
+DEMO_EVENT_YEARS = 100  # de demodatum ligt 100 jaar terug: een jubileum (x5)
 STEP_METERS = 4.0  # één GPS-punt om de 4 m
 SECONDS_PER_POINT = 3  # 4 m per 3 s = 4,8 km/u: rustig wandelen
 RIVALS = [("Fien", "#D9A441"), ("JensWandelt", "#3E7C74"), ("Mieke_W", "#8A6A88"),
@@ -260,13 +271,16 @@ def make_rival(urls, name, color):
 
 
 def remove(urls, me):
-    """Verwijdert de nep-spelers (alles) en de demowandelingen van de speler."""
+    """Verwijdert de nep-spelers (alles) en de demowandelingen van de speler.
+
+    De demodatum bij de straatverhalen gaat apart weg (`remove_demo_birthday`).
+    """
     for name, _ in RIVALS:
         row = player_by_email(f"demo-{name.lower()}@example.com")
         if row:
             status, _ = call("DELETE", f"{urls['auth-service']}/api/players/me", player=row[0])
             print(f"   {name}: {'verwijderd' if status == 204 else status}")
-    demo = {w[3] for w in MY_WALKS} | {WEATHER_WALK[0]}
+    demo = {w[3] for w in MY_WALKS} | {WEATHER_WALK[0], STORY_WALK[0]}
     status, walks = call("GET", f"{urls['walk-service']}/api/walks", player=me)
     for walk in walks or []:
         if walk["name"] in demo:
@@ -366,15 +380,65 @@ def place_treasure(me, street):
     print(f"   schatkist: {street['name']} ({lon:.6f},{lat:.6f})")
 
 
+def story_streets(urls, start):
+    """Straten met een verhaal binnen ±3 km, de dichtste eerst."""
+    with_story = {row[0] for row in sql("SELECT street_id FROM street_story;", MAP_DB)}
+    streets = [s for s in streets_in(urls, start[0] - 0.045, start[1] - 0.03, start[0] + 0.045,
+                                     start[1] + 0.03) if s["streetId"] in with_story]
+    streets.sort(key=lambda s: min(meters(start, p) for ln in s["lines"] for p in ln))
+    print(f"   {len(streets)} straten met een verhaal in de buurt")
+    return streets
+
+
+def story_walk(urls, me, street):
+    """Een wandeling langs een straat met een verhaal, zodat het verhaal open staat."""
+    status, existing = call("GET", f"{urls['walk-service']}/api/walks", player=me)
+    if any(w["name"] == STORY_WALK[0] for w in existing or []):
+        print(f"   verhaal van {street['name']}: wandeling bestaat al")
+        return
+    line = max(street["lines"], key=lambda ln: sum(meters(a, b) for a, b in zip(ln, ln[1:])))
+    save_walk(urls, me, gps_points(line, local_time(2, 15, 30)), *STORY_WALK)
+    print(f"   verhaal van {street['name']} staat open")
+
+
+def demo_birthday(municipality, street):
+    """Demodatum: een gebeurtenis van precies 100 jaar geleden op vandaag (jarig, x5).
+
+    Vorige demodatums (zelfde soort en jaartal-marker in de gemeente) gaan eerst weg; zo kan het
+    script elke dag opnieuw draaien. Zonder straat ruimt het enkel op.
+    """
+    today = datetime.now(BRUSSELS).date()
+    remove_demo_birthday(municipality)
+    if not street:
+        print("   geen verhaalstraat voor de demodatum")
+        return
+    sql(f"INSERT INTO story_date (street_id, kind, date_month, date_day, year_value) VALUES "
+        f"('{street['streetId']}', 'GEBEURTENIS', {today.month}, {today.day}, "
+        f"{today.year - DEMO_EVENT_YEARS});", MAP_DB)
+    print(f"   {street['name']} is vandaag jarig (demodatum, {DEMO_EVENT_YEARS} jaar)")
+
+
+def remove_demo_birthday(municipality):
+    """Haalt de demodatums weg: GEBEURTENIS, precies 100 jaar voor dit of vorig jaar."""
+    year = datetime.now(BRUSSELS).year - DEMO_EVENT_YEARS
+    sql(f"DELETE FROM story_date WHERE kind = 'GEBEURTENIS' AND year_value IN ({year - 1}, "
+        f"{year}) AND street_id LIKE '{municipality}-%' AND id NOT IN (SELECT id FROM ("
+        f"SELECT d.id FROM story_date d JOIN street_story s ON s.street_id = d.street_id "
+        f"WHERE s.text LIKE CONCAT('%', d.year_value, '%')) AS echt);", MAP_DB)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--email", required=True)
     parser.add_argument("--street", required=True)
     parser.add_argument("--municipality", default="balen")
     parser.add_argument("--remove", action="store_true")
+    parser.add_argument("--live", help="de vrije straat voor de echte wandeling (naam)")
     args = parser.parse_args()
     if not re.fullmatch(r"[^'\"\\\s]+@[^'\"\\\s]+", args.email):
         sys.exit("ongeldig e-mailadres")
+    if not re.fullmatch(r"[a-z-]+", args.municipality):
+        sys.exit("ongeldige gemeente")
     urls = {s: base_url(s) for s in ("auth-service", "map-service", "walk-service",
                                      "score-service", "weather-service", "group-service")}
 
@@ -386,6 +450,8 @@ def main():
     print(f"   speler {my_name} ({my_color})")
     if args.remove:
         remove(urls, me)
+        remove_demo_birthday(args.municipality)
+        print("   demodatum bij de straatverhalen verwijderd")
         return
     home = find_street(urls, args.municipality, args.street)
     start = home["lines"][0][0]
@@ -401,6 +467,12 @@ def main():
                 and min(meters(p, q) for ln in s["lines"] for p in ln
                         for hl in home["lines"] for q in hl) < 15]
     touching.sort(key=lambda s: not s.get("golden"))  # een gouden straat eerst (x3)
+    if not touching:  # alles rond de straat is al ingepalmd: de dichtste vrije straat
+        touching = [s for s in near if s["streetId"] not in taken
+                    and 120 <= s["lengthMeters"] <= 600]
+    if args.live:
+        touching = [s for s in near if s["name"].lower() == args.live.lower()] or \
+            sys.exit(f"geen straat {args.live} in de buurt")
     live = touching[0] if touching else None
     near = [s for s in near if s is not live]
     print(f"   {len(near)} straten in de buurt; vrij voor de echte wandeling: "
@@ -457,7 +529,15 @@ def main():
     if live:
         place_treasure(me, live)
 
-    print("8. Overzicht")
+    print("8. Straatverhalen")
+    stories = story_streets(urls, start)
+    dated = [st for st in stories if st.get("anniversaries")]
+    if dated:
+        story_walk(urls, me, dated[0])
+    others = [st for st in stories if not dated or st["streetId"] != dated[0]["streetId"]]
+    demo_birthday(args.municipality, others[0] if others else None)
+
+    print("9. Overzicht")
     status, totals = call("GET", f"{urls['score-service']}/api/internal/players/{me}/totals")
     print(f"   {my_name}: {totals}")
     shown = owners(urls, [s["streetId"] for s in [home] + near[:20]])

@@ -294,6 +294,12 @@ sudo docker compose -f docker-compose.prod.yml exec redis redis-cli --scan --pat
 en drie groepen. Alles gaat via de gewone services en spelregels (`X-Player-Id`, zoals de
 rooktest). Het e-mailadres en de straat geef je mee; ze staan niet in Git.
 
+Daarnaast: een schild, een overgenomen straat, de schatkist van vandaag in een vrije straat
+(`--live <straat>` kiest ze zelf), een wandeling langs de dichtste straat met een verhaal en een
+demodatum (gebeurtenis van 100 jaar geleden op vandaag) zodat er een jarige straat op de kaart
+staat. Neem je de video een andere dag op, draai het script die dag opnieuw: het doet niets
+dubbel en zet de demodatum op de nieuwe dag.
+
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/RoelVanuytven/stepire-backend/main/deploy/demo-data.py
 sudo python3 demo-data.py --email <e-mail van het account> --street <straat in Balen>
