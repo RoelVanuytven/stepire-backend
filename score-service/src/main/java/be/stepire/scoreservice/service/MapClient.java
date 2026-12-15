@@ -4,6 +4,7 @@ import be.stepire.scoreservice.dto.MapJubilee;
 import be.stepire.scoreservice.dto.MapMunicipality;
 import be.stepire.scoreservice.dto.MapStreet;
 import be.stepire.scoreservice.dto.TrackSegment;
+import be.stepire.scoreservice.exception.MapNotReadyException;
 import be.stepire.scoreservice.exception.MapUnavailableException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -30,6 +32,9 @@ import org.springframework.web.client.RestClientException;
 public class MapClient {
 
   /** Extra rand rond het spoor (ongeveer 40 m), zodat straten aan de rand meedoen. */
+  /** Header van de map-service: {@code false} = er wacht nog een gemeente in het gebied. */
+  static final String COMPLETE_HEADER = "X-Map-Complete";
+
   static final double MARGIN = 0.0005;
 
   /** Grootste stuk per verzoek, net onder de grens van de map-service. */
@@ -46,6 +51,7 @@ public class MapClient {
    * @param segments de stukken die meetellen (minstens één)
    * @return de straten, elk één keer
    * @throws MapUnavailableException als de map-service niet antwoordt
+   * @throws MapNotReadyException als de kaart van het gebied nog niet volledig is (0.17.0)
    */
   public List<MapStreet> streetsAround(List<TrackSegment> segments) {
     double minLon = Double.MAX_VALUE;
@@ -60,7 +66,7 @@ public class MapClient {
         maxLat = Math.max(maxLat, p.lat());
       }
     }
-    return streetsIn(minLon - MARGIN, minLat - MARGIN, maxLon + MARGIN, maxLat + MARGIN);
+    return collect(minLon - MARGIN, minLat - MARGIN, maxLon + MARGIN, maxLat + MARGIN, true);
   }
 
   /**
@@ -74,9 +80,25 @@ public class MapClient {
    * @throws MapUnavailableException als de map-service niet antwoordt
    */
   public List<MapStreet> streetsIn(double minLon, double minLat, double maxLon, double maxLat) {
+    return collect(minLon, minLat, maxLon, maxLat, false);
+  }
+
+  /**
+   * Haalt de straten per vak op en voegt ze samen.
+   *
+   * @param mustBeComplete true = fout als een vak nog niet volledig is (voor het scoren)
+   */
+  private List<MapStreet> collect(
+      double minLon, double minLat, double maxLon, double maxLat, boolean mustBeComplete) {
     Map<String, MapStreet> streets = new LinkedHashMap<>();
     for (String bbox : tiles(minLon, minLat, maxLon, maxLat)) {
-      for (MapStreet street : fetch(bbox)) {
+      ResponseEntity<MapStreet[]> answer = fetch(bbox);
+      if (mustBeComplete && "false".equals(answer.getHeaders().getFirst(COMPLETE_HEADER))) {
+        log.info("Kaart van {} nog niet volledig: punten later", bbox);
+        throw new MapNotReadyException();
+      }
+      MapStreet[] result = answer.getBody();
+      for (MapStreet street : result == null ? new MapStreet[0] : result) {
         streets.putIfAbsent(street.streetId(), street);
       }
     }
@@ -101,15 +123,13 @@ public class MapClient {
     return tiles;
   }
 
-  private List<MapStreet> fetch(String bbox) {
+  private ResponseEntity<MapStreet[]> fetch(String bbox) {
     try {
-      MapStreet[] result =
-          mapRestClient
-              .get()
-              .uri("/api/internal/streets?bbox={bbox}", bbox)
-              .retrieve()
-              .body(MapStreet[].class);
-      return result == null ? List.of() : Arrays.asList(result);
+      return mapRestClient
+          .get()
+          .uri("/api/internal/streets?bbox={bbox}", bbox)
+          .retrieve()
+          .toEntity(MapStreet[].class);
     } catch (RestClientException ex) {
       log.warn("Straten ophalen mislukt voor {}: {}", bbox, ex.getMessage());
       throw new MapUnavailableException();
