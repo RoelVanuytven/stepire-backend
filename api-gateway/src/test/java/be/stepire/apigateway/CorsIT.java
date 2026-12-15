@@ -3,23 +3,13 @@ package be.stepire.apigateway;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.http.HttpHeaders;
-import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
  * Controleert de CORS-regels van de gateway: een browser stuurt eerst een OPTIONS-verzoek
  * (preflight) en mag pas verder als de gateway het adres van de web-app toelaat.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "stepire.jwt.secret=" + TestTokens.SECRET)
-@AutoConfigureWebTestClient
-class CorsIT {
-
-  @Autowired private WebTestClient webTestClient;
+class CorsIT extends AbstractGatewayIT {
 
   @Test
   void testPreflightFromLocalhostIsAllowed() {

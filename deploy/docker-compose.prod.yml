@@ -39,7 +39,8 @@ services:
       timeout: 5s
       retries: 20
 
-  # Rankings (score-service) en weercache (weather-service). Hoogstens 64 MB; is ze vol, dan
+  # Rankings (score-service), weercache (weather-service) en de tellers van de snelheidsgrenzen
+  # (gateway). Hoogstens 64 MB; is ze vol, dan
   # valt de minst gebruikte sleutel weg. Niets op schijf: alles is opnieuw op te bouwen.
   redis:
     image: redis:8
@@ -158,6 +159,7 @@ services:
       - score-service
       - weather-service
       - group-service
+      - redis
     environment:
       AUTH_SERVICE_BASEURL: auth-service:8081
       MAP_SERVICE_BASEURL: map-service:8082
@@ -165,6 +167,8 @@ services:
       SCORE_SERVICE_BASEURL: score-service:8085
       WEATHER_SERVICE_BASEURL: weather-service:8086
       GROUP_SERVICE_BASEURL: group-service:8087
+      # Tellers van de snelheidsgrenzen (rate limiting)
+      REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*}
       JAVA_TOOL_OPTIONS: -Xmx384m
