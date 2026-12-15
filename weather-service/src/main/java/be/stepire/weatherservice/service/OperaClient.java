@@ -42,6 +42,7 @@ public class OperaClient {
   private final WeatherProperties properties;
   private final WeatherCacheRepository cache;
   private final OperaFileReader fileReader;
+  private final WeatherMetrics metrics;
 
   /**
    * Regende het op deze plaats volgens het OPERA-beeld van dit tijdstip?
@@ -59,7 +60,7 @@ public class OperaClient {
     if (cached.isPresent()) {
       return "1".equals(cached.get());
     }
-    Path file = download(urlOf(time));
+    Path file = metrics.timed(SOURCE, () -> download(urlOf(time)));
     try {
       boolean wet = fileReader.dbzAt(file, lat, lon) >= properties.operaRainFromDbz();
       cache.put(key, wet ? "1" : "0", RESULT_CACHE);

@@ -13,6 +13,7 @@ import be.stepire.weatherservice.TestWeather;
 import be.stepire.weatherservice.dto.TemperatureReading;
 import be.stepire.weatherservice.exception.WeatherSourceException;
 import be.stepire.weatherservice.repository.WeatherCacheRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,7 +48,11 @@ class MetNorwayClientUnitTest {
     server = MockRestServiceServer.bindTo(builder).build();
     client =
         new MetNorwayClient(
-            builder.build(), TestWeather.properties(""), cache, JsonMapper.builder().build());
+            builder.build(),
+            TestWeather.properties(""),
+            cache,
+            JsonMapper.builder().build(),
+            new WeatherMetrics(new SimpleMeterRegistry()));
   }
 
   @Test

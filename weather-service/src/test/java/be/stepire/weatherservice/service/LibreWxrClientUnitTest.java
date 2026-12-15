@@ -16,6 +16,7 @@ import be.stepire.weatherservice.TestWeather;
 import be.stepire.weatherservice.dto.RadarFrame;
 import be.stepire.weatherservice.exception.WeatherSourceException;
 import be.stepire.weatherservice.repository.WeatherCacheRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -60,7 +61,8 @@ class LibreWxrClientUnitTest {
             cache,
             JsonMapper.builder().build(),
             new TileMath(),
-            new PngPixelReader());
+            new PngPixelReader(),
+            new WeatherMetrics(new SimpleMeterRegistry()));
   }
 
   /** Tegel 131/85 op zoom 8 met neerslag op pixel (173, 130): Balen. */

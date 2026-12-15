@@ -47,6 +47,7 @@ public class LibreWxrClient {
   private final JsonMapper jsonMapper;
   private final TileMath tileMath;
   private final PngPixelReader pngPixelReader;
+  private final WeatherMetrics metrics;
 
   /**
    * De radarbeelden van de laatste 2 uur.
@@ -59,7 +60,10 @@ public class LibreWxrClient {
         cache
             .get(MAPS_KEY)
             .orElseGet(() -> {
-              String fetched = fetchText(properties.libreWxrUrl() + "/public/weather-maps.json");
+              String fetched =
+                  metrics.timed(
+                      SOURCE,
+                      () -> fetchText(properties.libreWxrUrl() + "/public/weather-maps.json"));
               cache.put(MAPS_KEY, fetched, MAPS_CACHE);
               return fetched;
             });
@@ -102,7 +106,7 @@ public class LibreWxrClient {
             .get(key)
             .map(Base64.getDecoder()::decode)
             .orElseGet(() -> {
-              byte[] fetched = fetchTile(frame, pixel);
+              byte[] fetched = metrics.timed(SOURCE, () -> fetchTile(frame, pixel));
               cache.put(key, Base64.getEncoder().encodeToString(fetched), TILE_CACHE);
               return fetched;
             });

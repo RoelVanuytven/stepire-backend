@@ -19,6 +19,7 @@ public class TemperatureService {
 
   private final MetNorwayClient metNorwayClient;
   private final OpenWeatherMapClient openWeatherMapClient;
+  private final WeatherMetrics metrics;
 
   /**
    * De temperatuur op een plaats en tijdstip.
@@ -29,6 +30,13 @@ public class TemperatureService {
    * @return de temperatuur met haar bron, of leeg
    */
   public Optional<TemperatureReading> temperatureAt(double lat, double lon, Instant time) {
+    Optional<TemperatureReading> reading = askSources(lat, lon, time);
+    metrics.answered(
+        "temperature", reading.map(TemperatureReading::source).orElse(WeatherMetrics.NO_SOURCE));
+    return reading;
+  }
+
+  private Optional<TemperatureReading> askSources(double lat, double lon, Instant time) {
     try {
       Optional<TemperatureReading> met = metNorwayClient.temperatureAt(lat, lon, time);
       if (met.isPresent()) {

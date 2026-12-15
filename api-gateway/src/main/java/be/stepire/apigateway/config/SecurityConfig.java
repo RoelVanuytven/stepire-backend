@@ -18,9 +18,10 @@ import org.springframework.security.web.server.SecurityWebFilterChain;
 /**
  * Beveiliging van de gateway: de enige plaats waar tokens gecontroleerd worden.
  *
- * <p>Open zonder token: registreren, inloggen en de status ({@code /auth/**}) en de
- * gezondheidscontrole. Al de rest vraagt een geldig token in de header {@code Authorization: Bearer
- * <token>}.
+ * <p>Open zonder token: registreren, inloggen en de status ({@code /auth/**}), de
+ * gezondheidscontrole en de meetwaarden voor Prometheus. Die laatste twee draaien op de aparte
+ * beheerpoort 9083, die van buitenaf niet bereikbaar is. Al de rest vraagt een geldig token in de
+ * header {@code Authorization: Bearer <token>}.
  */
 @Configuration
 @EnableWebFluxSecurity
@@ -45,7 +46,7 @@ public class SecurityConfig {
                 // Preflight van de browser (CORS) heeft nooit een token.
                 .pathMatchers(HttpMethod.OPTIONS)
                 .permitAll()
-                .pathMatchers("/auth/**", "/actuator/health/**")
+                .pathMatchers("/auth/**", "/actuator/health/**", "/actuator/prometheus")
                 .permitAll()
                 .anyExchange()
                 .authenticated())

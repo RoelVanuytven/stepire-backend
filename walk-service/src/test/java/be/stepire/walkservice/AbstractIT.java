@@ -8,6 +8,7 @@ import be.stepire.walkservice.service.ScoreClient;
 import be.stepire.walkservice.service.WeatherClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -22,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@AutoConfigureMetrics
 @Import(TestcontainersConfiguration.class)
 @TestPropertySource(properties = "stepire.walk.retry-enabled=false")
 public abstract class AbstractIT {

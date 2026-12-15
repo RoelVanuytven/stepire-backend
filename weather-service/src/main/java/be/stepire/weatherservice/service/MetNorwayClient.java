@@ -38,6 +38,7 @@ public class MetNorwayClient {
   private final WeatherProperties properties;
   private final WeatherCacheRepository cache;
   private final JsonMapper jsonMapper;
+  private final WeatherMetrics metrics;
 
   /**
    * De temperatuur op een plaats en tijdstip.
@@ -56,7 +57,7 @@ public class MetNorwayClient {
         cache
             .get(key)
             .orElseGet(() -> {
-              String fetched = fetch(latText, lonText);
+              String fetched = metrics.timed(SOURCE, () -> fetch(latText, lonText));
               cache.put(key, fetched, FORECAST_CACHE);
               return fetched;
             });

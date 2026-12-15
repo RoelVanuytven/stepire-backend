@@ -139,7 +139,17 @@ stepire:
       requested-tokens: 2
 
 management:
+  # Beheer (health, metrics) op een aparte poort 9083. Enkel 8083 is van buitenaf bereikbaar (via
+  # Caddy), dus /actuator/prometheus is nooit publiek. Prometheus leest 9083 in het cluster.
+  server:
+    port: ${MANAGEMENT_PORT:9083}
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

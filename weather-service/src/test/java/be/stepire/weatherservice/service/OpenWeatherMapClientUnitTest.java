@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import be.stepire.weatherservice.TestWeather;
 import be.stepire.weatherservice.dto.TemperatureReading;
 import be.stepire.weatherservice.repository.WeatherCacheRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -42,7 +43,8 @@ class OpenWeatherMapClientUnitTest {
         TestWeather.properties(key),
         cache,
         JsonMapper.builder().build(),
-        Clock.fixed(NOW, ZoneOffset.UTC));
+        Clock.fixed(NOW, ZoneOffset.UTC),
+        new WeatherMetrics(new SimpleMeterRegistry()));
   }
 
   @Test
