@@ -24,12 +24,19 @@ import org.springframework.stereotype.Service;
  *   <li>Niveau en type controleren ({@code INVALID_RANKING}).
  *   <li>Staat de ranking niet (meer) in Redis, dan eerst opbouwen uit MySQL.
  *   <li>Rijk en punten lezen uit Redis en samenzetten ({@link RankingOrder}).
- *   <li>Namen en kleuren opvragen bij de auth-service, zoeken op naam, hoogstens 100 lijnen.
+ *   <li>Namen en kleuren opvragen bij de auth-service (onbekend = "Onbekende speler"), zoeken op
+ *       naam, hoogstens 100 lijnen.
  * </ol>
  */
 @Service
 @RequiredArgsConstructor
 public class RankingQueryService {
+
+  /** Naam voor een speler die de auth-service niet kent. */
+  static final String UNKNOWN_NAME = "Onbekende speler";
+
+  /** Kleur voor een speler die de auth-service niet kent (salie). */
+  static final String UNKNOWN_COLOR = "#8FA58C";
 
   private final RankingRepository rankingRepository;
   private final RankingIndexer rankingIndexer;
@@ -67,10 +74,7 @@ public class RankingQueryService {
     List<RankingEntryResponse> result = new ArrayList<>();
     int rank = 0;
     for (RankedPlayer player : players) {
-      PlayerSummary summary = names.get(player.playerId());
-      if (summary == null) {
-        continue;
-      }
+      PlayerSummary summary = names.getOrDefault(player.playerId(), unknown(player.playerId()));
       rank++;
       if (result.size() < properties.maxEntries() && matches(summary, search)) {
         boolean hasTitle = titleHolder.filter(player.playerId()::equals).isPresent();
@@ -78,6 +82,14 @@ public class RankingQueryService {
       }
     }
     return result;
+  }
+
+  /**
+   * Een speler die de auth-service (nu) niet kent, bv. omdat die even niet antwoordt. Hij blijft in
+   * de ranking staan, zodat de plaatsen kloppen.
+   */
+  private PlayerSummary unknown(String playerId) {
+    return new PlayerSummary(playerId, UNKNOWN_NAME, UNKNOWN_COLOR);
   }
 
   private boolean matches(PlayerSummary summary, String search) {

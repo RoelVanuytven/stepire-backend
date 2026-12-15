@@ -94,7 +94,7 @@ class RankingQueryServiceUnitTest {
   }
 
   @Test
-  void testUnknownPlayersAreSkippedAndSearchKeepsRankAndLimit() {
+  void testUnknownPlayersStayWithPlaceholderAndSearchKeepsRankAndLimit() {
     redisHas(Map.of(), Map.of("x", 99L, "a", 50L, "b", 40L, "c", 30L));
     players("a", "b", "c");
 
@@ -103,10 +103,11 @@ class RankingQueryServiceUnitTest {
         service.ranking("district", "balen-olmen", "points", " speler-C ", "a");
 
     assertEquals(2, all.size());
-    assertEquals("Speler-a", all.getFirst().playerName());
-    assertEquals(1, all.getFirst().rank());
+    assertEquals("Onbekende speler", all.getFirst().playerName());
+    assertEquals("Speler-a", all.get(1).playerName());
+    assertEquals(2, all.get(1).rank());
     assertEquals(1, found.size());
-    assertEquals(3, found.getFirst().rank());
+    assertEquals(4, found.getFirst().rank());
     assertNull(found.getFirst().title());
   }
 

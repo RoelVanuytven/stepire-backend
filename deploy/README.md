@@ -16,10 +16,13 @@ Huidige server: `https://152-70-59-254.sslip.io` (regio Amsterdam, 1 OCPU, 6 GB)
 ## Hoe het werkt
 
 ```text
-internet ──443──> Caddy (HTTPS) ──> api-gateway ──┬─> auth-service ──┐
-                 enige open poorten: 80 en 443   ├─> map-service ───┼─> MySQL (auth, map, score)
-                                                 ├─> walk-service ──┼─> MongoDB (walks)
-                                                 │        └──> score-service
+internet ──443──> Caddy (HTTPS) ──> api-gateway ──┬─> auth-service ────┐
+                 enige open poorten: 80 en 443   ├─> map-service ─────┼─> MySQL (auth, map,
+                                                 ├─> score-service ───┤   score, group)
+                                                 ├─> group-service ───┘
+                                                 ├─> walk-service ──────> MongoDB (walks)
+                                                 ├─> weather-service ─┬─> Redis (cache,
+                                                 │   (score-service) ─┘    rankings)
                                                  └─ /api/internal/** heeft geen route
 ```
 
@@ -34,10 +37,16 @@ internet ──443──> Caddy (HTTPS) ──> api-gateway ──┬─> auth-s
   doen. Een ongeldig bestand wordt niet gebruikt.
 - **Geheugen:** de VM heeft 6 GB. Elke Java-service heeft een vaste grens: `-Xmx384m` voor auth,
   walk en gateway, `-Xmx512m` voor score, `-Xmx768m` voor map (die leest bij de eerste start alle
-  straten in). MongoDB krijgt een cache van 256 MB. Er draait één MySQL met een databank per
-  service (`stepire_auth`, `stepire_map`, `stepire_score`). Samen ongeveer 3,5 GB.
-- **Services onder elkaar:** walk → score (punten), score → map (straten) en auth (namen), map →
-  score (eigenaars), auth → score en walk (rijk, punten, account wissen). Dat gebeurt via
+  straten in), `-Xmx320m` voor weather en group. MongoDB krijgt een cache van 256 MB, Redis
+  hoogstens 64 MB (minst gebruikte sleutels vallen weg, niets op schijf). Er draait één MySQL met
+  een databank per service (`stepire_auth`, `stepire_map`, `stepire_score`, `stepire_group`).
+  Samen ongeveer 4,5 GB.
+- **Weer:** de weather-service haalt radar (LibreWXR, OPERA) en temperatuur (MET Norway) zonder
+  sleutel. OpenWeatherMap (reserve) werkt enkel als `OPENWEATHERMAP_API_KEY` in
+  `/opt/stepire/.env` staat; zonder sleutel wordt die reserve overgeslagen.
+- **Services onder elkaar:** walk → weather (weerbonus) en score (punten), score → map (straten)
+  en auth (namen), map → score (eigenaars), group → auth (namen), auth → score, walk en group
+  (rijk, punten, account wissen). Dat gebeurt via
   `/api/internal/**` in het interne Docker-netwerk; de gateway heeft daar geen route voor.
 - **Straten:** de map-service laadt bij haar eerste start de straten van Balen, Mol en Geel in via
   Overpass en bewaart ze in MySQL. Lukt dat niet meteen (Overpass is vaak overbelast), dan probeert
@@ -102,10 +111,11 @@ sudo tail /var/log/stepire-update.log                                 # wat deed
 free -m                                                               # hoeveel geheugen is er vrij?
 ```
 
-## Rooktest: wandelen en scoren nakijken (op de server)
+## Rooktest: wandelen, scoren, rankings, weer en groepen nakijken (op de server)
 
-`smoke-test.py` bewaart een wandeling langs een echte straat in Balen, kijkt punten, eigenaar en
-totalen na en ruimt alles weer op. Het script praat binnen het Docker-netwerk met de services,
+`smoke-test.py` bewaart een wandeling langs een echte straat in Balen, kijkt punten, weerbonus,
+eigenaar, totalen en rankings na, controleert elke weerbron apart, maakt een groep aan en
+verwijdert ze weer, en ruimt alles op. Het script praat binnen het Docker-netwerk met de services,
 met een wegwerpspeler (`X-Player-Id: rooktest-...`): er is geen account of wachtwoord nodig.
 
 ```bash
@@ -122,7 +132,20 @@ sudo docker run --rm --network stepire_default curlimages/curl -s \
 sudo docker run --rm --network stepire_default curlimages/curl -s -X POST \
   -H "Content-Type: application/json" -d '{"streetIds":["<streetId>"]}' \
   http://score-service:8085/api/internal/owners
+sudo docker run --rm --network stepire_default curlimages/curl -s \
+  -H "X-Player-Id: rooktest-1" http://score-service:8085/api/rankings/municipality/balen
+sudo docker run --rm --network stepire_default curlimages/curl -s \
+  "http://weather-service:8086/api/internal/weather/sources?lat=51.17&lon=5.17"
+sudo docker compose -f docker-compose.prod.yml exec redis redis-cli --scan --pattern 'ranking:*'
 ```
+
+### Een sleutel voor OpenWeatherMap toevoegen (optioneel)
+
+1. Maak een gratis account op openweathermap.org en kopieer de API-sleutel (pagina *API keys*).
+2. Op de server: `sudo nano /opt/stepire/.env` en voeg onderaan toe:
+   `OPENWEATHERMAP_API_KEY=<sleutel>`.
+3. `cd /opt/stepire && sudo docker compose -f docker-compose.prod.yml up -d weather-service`.
+4. Controle: in de rooktest staat bij OpenWeatherMap nu `OK` in plaats van `OVERGESLAGEN`.
 
 ## De app tegen de server laten praten
 

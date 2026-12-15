@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rooktest van fase 4 op de server: wandelen, punten en eigenaars, zonder account.
+"""Rooktest op de server (fase 4 en 5): wandelen, punten, rankings, weer en groepen, zonder account.
 
 Draait op de VM zelf (python3 zit standaard in Ubuntu) en praat rechtstreeks met de services in
 het Docker-netwerk, zoals de gateway dat doet: met een kop `X-Player-Id`. Er is dus geen account,
@@ -9,11 +9,15 @@ wachtwoord of token nodig. De test gebruikt een wegwerpspeler `rooktest-...` en 
 
 Stappen:
   1. een echte straat in Balen ophalen bij de map-service
-  2. een wandeling langs die straat bewaren bij de walk-service (die laat ze scoren)
-  3. controleren: status SCORED, punten > 0, straat veroverd
+  2. een wandeling langs die straat bewaren bij de walk-service (die vraagt de weerbonus en laat
+     ze scoren)
+  3. controleren: status SCORED, punten > 0, straat veroverd, weerbonus ingevuld
   4. eigenaar en totalen opvragen bij de score-service, en de kaart bij de map-service
-  5. alles van de wegwerpspeler verwijderen en controleren dat het weg is
-  6. via de gateway: interne paden zijn niet bereikbaar van buitenaf
+  5. rankings van de straat, de deelgemeente en de gemeente (Redis)
+  6. weer: elke weerbron apart (LibreWXR, OPERA, MET Norway, OpenWeatherMap) en de bonus van nu
+  7. groepen: aanmaken, zoeken, aansluiten, verlaten, verwijderen (met een tweede wegwerpspeler)
+  8. alles van de wegwerpspelers verwijderen en controleren dat het weg is
+  9. via de gateway: interne en beveiligde paden zijn niet bereikbaar zonder token
 """
 
 import json
@@ -26,7 +30,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 COMPOSE = ["docker", "compose", "-f", "/opt/stepire/docker-compose.prod.yml"]
-PORTS = {"map-service": 8082, "walk-service": 8084, "score-service": 8085}
+PORTS = {"map-service": 8082, "walk-service": 8084, "score-service": 8085,
+         "weather-service": 8086, "group-service": 8087}
 PUBLIC = "https://152-70-59-254.sslip.io"
 CENTER = (5.1700, 51.1680)  # lon, lat: centrum van Balen
 STEP_METERS = 4.0  # één GPS-punt om de 4 m
@@ -121,7 +126,9 @@ def main():
         return
 
     print("3. Resultaat")
-    print(f"   status {walk['status']}, {walk['distanceMeters']} m, {walk['points']} punten")
+    print(f"   status {walk['status']}, {walk['distanceMeters']} m, {walk['points']} punten, "
+          f"weerbonus {walk.get('weatherBonus')}")
+    check(walk.get("weatherBonus") in ("NONE", "RAIN", "FROST"), "weerbonus is ingevuld")
     check(walk["status"] == "SCORED", "status is SCORED (de score-service antwoordt)")
     check(walk["points"] > 0, "de wandeling levert punten op")
     mine = [s for s in walk["streets"] if s["streetId"] == street["streetId"]]
@@ -140,9 +147,15 @@ def main():
     check(status == 200 and any(s["streetId"] == street["streetId"] for s in shown or []),
           "de kaart (met eigenaars) antwoordt")
 
-    print("5. Opruimen")
+    rankings(urls, street, player)
+    weather(urls, lon, lat)
+    groups(urls, player)
+
+    print("8. Opruimen")
     for url in (f"{urls['walk-service']}/api/internal/players/{player}/walks",
-                f"{urls['score-service']}/api/internal/players/{player}/scores"):
+                f"{urls['score-service']}/api/internal/players/{player}/scores",
+                f"{urls['group-service']}/api/internal/players/{player}/groups",
+                f"{urls['group-service']}/api/internal/players/{player}-b/groups"):
         status, _ = call("DELETE", url)
         check(status == 204, f"verwijderd ({status}) {url.split('/api/')[1]}")
     status, totals = call("GET", totals_url)
@@ -152,10 +165,74 @@ def main():
     status, walks = call("GET", f"{urls['walk-service']}/api/walks", player=player)
     check(walks == [], "geen wandelingen meer")
 
-    print("6. Gateway")
-    for path in ("/api/internal/owners", "/walks"):
+    status, ranking = call("GET", f"{urls['score-service']}/api/rankings/street/"
+                                  f"{street['streetId']}", player=player)
+    check(not any(e["isMe"] for e in ranking or []), "de speler staat niet meer in de ranking")
+
+    print("9. Gateway")
+    for path in ("/api/internal/owners", "/walks", "/rankings/municipality/balen",
+                 "/weather/bonus?lat=51.17&lon=5.17", "/groups"):
         status, _ = call("GET", PUBLIC + path)
         check(status == 401, f"{path} zonder token geeft 401 ({status})")
+
+
+
+def rankings(urls, street, player):
+    """Stap 5: de rankings van de straat, haar deelgemeente en haar gemeente."""
+    print("5. Rankings")
+    base = f"{urls['score-service']}/api/rankings"
+    status, ranking = call("GET", f"{base}/street/{street['streetId']}", player=player)
+    me = [e for e in ranking or [] if e["isMe"]]
+    check(status == 200 and me and me[0]["title"] == "Eigenaar",
+          f"straat: speler is Eigenaar ({status}, {me[:1]})")
+    for level, area in (("district", street.get("districtId")),
+                        ("municipality", street.get("municipalityId"))):
+        status, ranking = call("GET", f"{base}/{level}/{area}?type=points",
+                               player=player)
+        me = [e for e in ranking or [] if e["isMe"]]
+        check(status == 200 and len(me) == 1 and me[0]["empireMeters"] > 0,
+              f"{level} {area}: speler staat erin ({me[:1]})")
+    status, _ = call("GET", f"{base}/provincie/antwerpen", player=player)
+    check(status == 400, f"onbekend niveau geeft 400 ({status})")
+
+
+def weather(urls, lon, lat):
+    """Stap 6: elke weerbron apart, en de weerbonus van nu."""
+    print("6. Weer")
+    base = urls["weather-service"]
+    status, sources = call("GET", f"{base}/api/internal/weather/sources?lat={lat}&lon={lon}")
+    for source in sources or []:
+        print(f"   {source['source']}: {source['status']} - {source['detail']}")
+        if source["source"] != "OpenWeatherMap":
+            check(source["status"] == "OK", f"{source['source']} antwoordt")
+    status, bonus = call("GET", f"{base}/api/weather/bonus?lat={lat}&lon={lon}")
+    check(status == 200 and bonus["source"] != "geen bron", f"weerbonus van nu: {bonus}")
+
+
+def groups(urls, player):
+    """Stap 7: een groep aanmaken, zoeken, aansluiten, verlaten en verwijderen."""
+    print("7. Groepen")
+    base, other = f"{urls['group-service']}/api/groups", f"{player}-b"
+    name = f"Rooktest {player[-8:]}"
+    status, group = call("POST", base, {"name": name, "description": "rooktest"}, player)
+    check(status == 201 and group and group["isOwner"], f"groep aangemaakt ({status})")
+    if not group:
+        return
+    gid = group["groupId"]
+    status, found = call("GET", f"{base}?q={player[-8:]}", player=other)
+    check(status == 200 and [g["groupId"] for g in found or []] == [gid], "zoeken vindt de groep")
+    status, joined = call("POST", f"{base}/{gid}/join", player=other)
+    check(status == 200 and joined["memberCount"] == 2, f"aansluiten ({status})")
+    status, mine = call("GET", f"{base}?mine=true", player=other)
+    check(status == 200 and any(g["groupId"] == gid for g in mine or []), "mijn groepen")
+    status, _ = call("DELETE", f"{base}/{gid}/members/me", player=other)
+    check(status == 204, f"verlaten ({status})")
+    status, _ = call("DELETE", f"{base}/{gid}", player=other)
+    check(status == 403, f"een ander mag niet verwijderen ({status})")
+    status, _ = call("DELETE", f"{base}/{gid}", player=player)
+    check(status == 204, f"eigenaar verwijdert de groep ({status})")
+    status, _ = call("GET", f"{base}/{gid}", player=player)
+    check(status == 404, f"de groep is weg ({status})")
 
 
 if __name__ == "__main__":
