@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Rooktest op de server (fase 4 en 5): wandelen, punten, rankings, weer en groepen, zonder account.
+"""Rooktest op de server (fase 4 tot 6): wandelen, punten, rankings, weer, groepen, rate limiting
+en monitoring, zonder account.
 
-Draait op de VM zelf (python3 zit standaard in Ubuntu) en praat rechtstreeks met de services in
-het Docker-netwerk, zoals de gateway dat doet: met een kop `X-Player-Id`. Er is dus geen account,
-wachtwoord of token nodig. De test gebruikt een wegwerpspeler `rooktest-...` en ruimt alles op.
+Draait op de VM zelf (python3 zit standaard in Ubuntu) en praat rechtstreeks met de services, zoals
+de gateway dat doet: met een kop `X-Player-Id`. Er is dus geen account, wachtwoord of token nodig.
+De test gebruikt een wegwerpspeler `rooktest-...` en ruimt alles op. Werkt met Docker Compose én
+met k3s (volgens /opt/stepire/mode): in k3s via de ClusterIP-adressen van de services.
 
     python3 /opt/stepire/smoke-test.py            # of: python3 smoke-test.py [lon,lat]
 
@@ -18,6 +20,9 @@ Stappen:
   7. groepen: aanmaken, zoeken, aansluiten, verlaten, verwijderen (met een tweede wegwerpspeler)
   8. alles van de wegwerpspelers verwijderen en controleren dat het weg is
   9. via de gateway: interne en beveiligde paden zijn niet bereikbaar zonder token
+ 10. rate limiting: te veel verzoeken na elkaar op een open pad geven 429 TOO_MANY_REQUESTS
+ 11. monitoring (enkel k3s): Prometheus haalt elke service op, de weermetrics bestaan, Grafana
+     antwoordt (of wacht nog op een wachtwoord)
 """
 
 import json
@@ -30,6 +35,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 COMPOSE = ["docker", "compose", "-f", "/opt/stepire/docker-compose.prod.yml"]
+KUBECTL = ["k3s", "kubectl"]
 PORTS = {"map-service": 8082, "walk-service": 8084, "score-service": 8085,
          "weather-service": 8086, "group-service": 8087}
 PUBLIC = "https://152-70-59-254.sslip.io"
@@ -39,6 +45,15 @@ SECONDS_PER_POINT = 2  # 4 m per 2 s = 7,2 km/u: stapsnelheid
 failures = []
 
 
+def mode():
+    """compose of k3s, zoals switch-to-k3s.sh het in /opt/stepire/mode zette."""
+    try:
+        with open("/opt/stepire/mode", encoding="utf-8") as file:
+            return file.read().strip() or "compose"
+    except OSError:
+        return "compose"
+
+
 def check(ok, text):
     """Toont één controle als OK of FOUT en onthoudt de fouten."""
     print(("  OK    " if ok else "  FOUT  ") + text)
@@ -46,8 +61,18 @@ def check(ok, text):
         failures.append(text)
 
 
+def cluster_ip(service, namespace="stepire"):
+    """Het ClusterIP-adres van een Kubernetes-service (bereikbaar vanaf de VM zelf)."""
+    return subprocess.run(
+        KUBECTL + ["-n", namespace, "get", "svc", service, "-o", "jsonpath={.spec.clusterIP}"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+
+
 def base_url(service):
-    """Het interne adres van een service: het IP van de container in het Docker-netwerk."""
+    """Het interne adres van een service: ClusterIP in k3s, IP van de container in Docker."""
+    if mode() == "k3s":
+        return f"http://{cluster_ip(service)}:{PORTS[service]}"
     container = subprocess.run(
         COMPOSE + ["ps", "-q", service], capture_output=True, text=True, check=True
     ).stdout.strip()
@@ -174,6 +199,12 @@ def main():
                  "/weather/bonus?lat=51.17&lon=5.17", "/groups"):
         status, _ = call("GET", PUBLIC + path)
         check(status == 401, f"{path} zonder token geeft 401 ({status})")
+    status, _ = call("GET", PUBLIC + "/actuator/prometheus")
+    check(status != 200, f"/actuator/prometheus is niet publiek ({status})")
+
+    rate_limit()
+    if mode() == "k3s":
+        monitoring()
 
 
 
@@ -234,6 +265,49 @@ def groups(urls, player):
     status, _ = call("GET", f"{base}/{gid}", player=player)
     check(status == 404, f"de groep is weg ({status})")
 
+
+
+def rate_limit():
+    """Stap 10: 15 verzoeken snel na elkaar op een open pad; de gateway laat er hoogstens 10 door."""
+    print("10. Rate limiting")
+    statuses, body = [], None
+    for _ in range(15):
+        request = urllib.request.Request(PUBLIC + "/auth/status")
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                statuses.append(response.status)
+        except urllib.error.HTTPError as error:
+            statuses.append(error.code)
+            if error.code == 429:
+                body = json.loads(error.read() or b"{}")
+    print(f"   statussen: {statuses}")
+    check(statuses[0] == 200, "het eerste verzoek mag door")
+    check(429 in statuses, "na te veel verzoeken volgt 429")
+    check(body is not None and body.get("code") == "TOO_MANY_REQUESTS",
+          f"429 in de vaste foutvorm ({body})")
+
+
+def monitoring():
+    """Stap 11: Prometheus haalt alle services op; weermetrics; Grafana."""
+    print("11. Monitoring")
+    prometheus = f"http://{cluster_ip('prometheus', 'monitoring')}:9090"
+    status, targets = call("GET", f"{prometheus}/api/v1/targets")
+    active = (targets or {}).get("data", {}).get("activeTargets", [])
+    for target in active:
+        name = target["labels"].get("service")
+        check(target["health"] == "up", f"Prometheus haalt {name} op ({target['health']})")
+    check(len([t for t in active if t["labels"].get("job") == "stepire"]) == 7,
+          "Prometheus kent de 7 services")
+    status, result = call("GET", f"{prometheus}/api/v1/query?query=stepire_weather_answers_total")
+    series = (result or {}).get("data", {}).get("result", [])
+    check(status == 200 and series, f"weermetrics bestaan ({len(series)} reeksen)")
+    status, _ = call("GET", f"http://{cluster_ip('grafana', 'monitoring')}:3000/api/health")
+    if status == 200:
+        check(True, "Grafana antwoordt")
+        status, _ = call("GET", PUBLIC + "/grafana/api/dashboards/uid/stepire-overzicht")
+        check(status == 401, f"Grafana via het internet vraagt een login ({status})")
+    else:
+        print("   OVERGESLAGEN Grafana: nog geen wachtwoord (sudo bash k8s/grafana-password.sh)")
 
 if __name__ == "__main__":
     main()
