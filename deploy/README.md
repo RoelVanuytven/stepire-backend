@@ -147,6 +147,19 @@ sudo docker compose -f docker-compose.prod.yml exec redis redis-cli --scan --pat
 3. `cd /opt/stepire && sudo docker compose -f docker-compose.prod.yml up -d weather-service`.
 4. Controle: in de rooktest staat bij OpenWeatherMap nu `OK` in plaats van `OVERGESLAGEN`.
 
+## Demodata voor de uitlegvideo en de demo (op de server)
+
+`demo-data.py` vult een bestaand account met wandelingen rond één straat, maakt vier nep-spelers
+(`demo-...@example.com`, willekeurig wachtwoord dat nergens bewaard wordt) met eigen wandelingen
+en drie groepen. Alles gaat via de gewone services en spelregels (`X-Player-Id`, zoals de
+rooktest). Het e-mailadres en de straat geef je mee; ze staan niet in Git.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/RoelVanuytven/stepire-backend/main/deploy/demo-data.py
+sudo python3 demo-data.py --email <e-mail van het account> --street <straat in Balen>
+sudo python3 demo-data.py --email <e-mail van het account> --street <straat> --remove   # opruimen
+```
+
 ## De app tegen de server laten praten
 
 ```bash
