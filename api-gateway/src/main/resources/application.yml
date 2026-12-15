@@ -8,10 +8,23 @@ server:
 spring:
   application:
     name: api-gateway
+  # Redis bewaart de tellers van de snelheidsgrenzen (zelfde Redis als score en weather). Korte
+  # wachttijd: valt Redis uit, dan laat de gateway alles door in plaats van te blijven wachten.
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 500ms
   cloud:
     gateway:
       server:
         webflux:
+          # Rate limiting: bij te veel verzoeken gooit de filter een fout (429) die
+          # TooManyRequestsHandler in de vaste foutvorm schrijft. De headers X-RateLimit-* tonen
+          # hoeveel verzoeken er nog over zijn.
+          filter:
+            request-rate-limiter:
+              throw-on-limit: true
           # CORS: laat de web-versie van de app (een ander adres dan de gateway) toe.
           # Android heeft dit niet nodig. Toegelaten adressen via CORS_ALLOWED_ORIGINS.
           globalcors:
@@ -30,6 +43,10 @@ spring:
                 - Path=/auth/**
               filters:
                 - RewritePath=/auth/(?<segment>.*), /api/auth/$\{segment}
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@openRateLimiter}"
+                    key-resolver: "#{@ipKeyResolver}"
             # /players/** -> /api/players/** op de auth-service (profiel). Vanaf fase 4 neemt de
             # score-service rijk en punten over.
             - id: auth-service-players
@@ -38,6 +55,10 @@ spring:
                 - Path=/players/**
               filters:
                 - RewritePath=/players/(?<segment>.*), /api/players/$\{segment}
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@playerRateLimiter}"
+                    key-resolver: "#{@playerKeyResolver}"
             # /map/** -> /api/map/** op de map-service (gemeenten en straten). Token verplicht:
             # enkel /auth/** is open (zie SecurityConfig).
             - id: map-service
@@ -46,6 +67,10 @@ spring:
                 - Path=/map/**
               filters:
                 - RewritePath=/map/(?<segment>.*), /api/map/$\{segment}
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@playerRateLimiter}"
+                    key-resolver: "#{@playerKeyResolver}"
             # /walks/** -> /api/walks/** op de walk-service (eigen wandelingen). Token verplicht.
             - id: walk-service
               uri: http://${WALK_SERVICE_BASEURL:localhost:8084}
@@ -53,6 +78,10 @@ spring:
                 - Path=/walks/**, /walks
               filters:
                 - RewritePath=/walks(?<segment>/?.*), /api/walks$\{segment}
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@playerRateLimiter}"
+                    key-resolver: "#{@playerKeyResolver}"
             # /rankings/** -> /api/rankings/** op de score-service (rankings uit Redis). Token verplicht.
             - id: score-service-rankings
               uri: http://${SCORE_SERVICE_BASEURL:localhost:8085}
@@ -60,6 +89,10 @@ spring:
                 - Path=/rankings/**
               filters:
                 - RewritePath=/rankings/(?<segment>.*), /api/rankings/$\{segment}
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@playerRateLimiter}"
+                    key-resolver: "#{@playerKeyResolver}"
             # /weather/** -> /api/weather/** op de weather-service (weerbonus van nu). Token verplicht.
             - id: weather-service
               uri: http://${WEATHER_SERVICE_BASEURL:localhost:8086}
@@ -67,6 +100,10 @@ spring:
                 - Path=/weather/**
               filters:
                 - RewritePath=/weather/(?<segment>.*), /api/weather/$\{segment}
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@playerRateLimiter}"
+                    key-resolver: "#{@playerKeyResolver}"
             # /groups en /groups/** -> /api/groups/** op de group-service. Token verplicht.
             - id: group-service
               uri: http://${GROUP_SERVICE_BASEURL:localhost:8087}
@@ -74,6 +111,10 @@ spring:
                 - Path=/groups/**, /groups
               filters:
                 - RewritePath=/groups(?<segment>/?.*), /api/groups$\{segment}
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@playerRateLimiter}"
+                    key-resolver: "#{@playerKeyResolver}"
             # /api/internal/** heeft bewust GEEN route: die endpoints zijn enkel voor de services
             # onderling en mogen van buitenaf nooit bereikbaar zijn.
 
@@ -81,6 +122,21 @@ spring:
 stepire:
   jwt:
     secret: ${JWT_SECRET:}
+  # Snelheidsgrenzen (token bucket, zie RateLimitProperties). Elke route kiest er een in zijn
+  # filter RequestRateLimiter hierboven.
+  rate-limit:
+    # Per ingelogde speler, over alle paden samen: 10 verzoeken per seconde, met een piek tot 50
+    # (de kaart vraagt bij het openen 25 vakken tegelijk).
+    player:
+      replenish-rate: 10
+      burst-capacity: 50
+      requested-tokens: 1
+    # Per IP-adres voor de open paden (registreren, inloggen, status): 10 snel na elkaar, daarna 1
+    # per 2 seconden. Remt wie wachtwoorden probeert te raden.
+    open:
+      replenish-rate: 1
+      burst-capacity: 20
+      requested-tokens: 2
 
 management:
   endpoints:

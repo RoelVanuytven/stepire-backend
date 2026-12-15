@@ -1,10 +1,12 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.5.0
+  version: 0.6.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
+    Elk pad heeft een snelheidsgrens (rate limiting op de gateway): bij te veel verzoeken volgt
+    429 TOO_MANY_REQUESTS in de vaste foutvorm.
 servers:
   - url: http://localhost:8083
     description: Gateway lokaal (Docker Compose)
@@ -32,6 +34,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/StatusResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /auth/register:
     post:
       tags: [auth]
@@ -60,6 +63,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /auth/login:
     post:
       tags: [auth]
@@ -82,6 +86,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /players/me:
     get:
       tags: [players]
@@ -93,6 +98,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PlayerResponse" }
         "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
     put:
       tags: [players]
       summary: Spelersnaam of kleur aanpassen
@@ -110,12 +116,14 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
     delete:
       tags: [players]
       summary: Eigen account verwijderen (definitief)
       responses:
         "204": { description: Verwijderd }
         "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /map/municipalities:
     get:
       tags: [map]
@@ -136,6 +144,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /map/streets:
     get:
       tags: [map]
@@ -170,6 +179,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /walks:
     get:
       tags: [walks]
@@ -188,6 +198,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/WalkResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
     post:
       tags: [walks]
       summary: Wandeling doorsturen; geeft punten en veroverde straten terug
@@ -212,6 +223,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /walks/{walkId}:
     parameters:
       - { name: walkId, in: path, required: true, schema: { type: string } }
@@ -229,6 +241,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
     put:
       tags: [walks]
       summary: Naam en notitie van een wandeling aanpassen
@@ -244,12 +257,14 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/WalkResponse" }
         "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
     delete:
       tags: [walks]
       summary: Wandeling verwijderen (punten blijven behouden)
       responses:
         "204": { description: Verwijderd }
         "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /rankings/{level}/{areaId}:
     get:
       tags: [rankings]
@@ -294,6 +309,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /weather/bonus:
     get:
       tags: [weather]
@@ -321,6 +337,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /groups:
     get:
       tags: [groups]
@@ -342,6 +359,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
     post:
       tags: [groups]
       summary: Groep aanmaken (jij wordt eigenaar en lid)
@@ -366,6 +384,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /groups/{groupId}:
     parameters:
       - { name: groupId, in: path, required: true, schema: { type: string } }
@@ -383,6 +402,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
     put:
       tags: [groups]
       summary: Groep aanpassen (enkel de eigenaar)
@@ -417,6 +437,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
     delete:
       tags: [groups]
       summary: Groep verwijderen met alle lidmaatschappen (enkel de eigenaar)
@@ -432,6 +453,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /groups/{groupId}/join:
     post:
       tags: [groups]
@@ -449,6 +471,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /groups/{groupId}/members/me:
     delete:
       tags: [groups]
@@ -467,6 +490,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 components:
   securitySchemes:
     bearerAuth:
@@ -479,6 +503,32 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
+    TooManyRequests:
+      description: >
+        Te veel verzoeken (TOO_MANY_REQUESTS). De gateway telt per speler (ingelogd) of per
+        IP-adres (registreren, inloggen, status). Wacht even en probeer opnieuw; de headers tonen
+        hoeveel verzoeken er nog over zijn.
+      headers:
+        X-RateLimit-Remaining:
+          description: Verzoeken die nu nog mogen (0 bij een 429)
+          schema: { type: integer }
+        X-RateLimit-Replenish-Rate:
+          description: Hoeveel "tokens" er per seconde bijkomen
+          schema: { type: integer }
+        X-RateLimit-Burst-Capacity:
+          description: Hoeveel tokens er hoogstens klaarstaan (de piek)
+          schema: { type: integer }
+        X-RateLimit-Requested-Tokens:
+          description: Hoeveel tokens één verzoek kost
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+          example:
+            status: 429
+            code: TOO_MANY_REQUESTS
+            message: Te veel verzoeken. Wacht even en probeer opnieuw.
+            time: "2026-12-15T10:00:00Z"
   schemas:
     StatusResponse:
       type: object

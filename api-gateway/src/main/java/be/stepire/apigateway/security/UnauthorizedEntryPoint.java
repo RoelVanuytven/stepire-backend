@@ -1,11 +1,7 @@
 package be.stepire.apigateway.security;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import org.springframework.core.io.buffer.DataBuffer;
+import be.stepire.apigateway.exception.ErrorResponseWriter;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
@@ -20,32 +16,19 @@ import reactor.core.publisher.Mono;
 @Component
 public class UnauthorizedEntryPoint implements ServerAuthenticationEntryPoint {
 
-  private static final String BODY =
-      "{\"status\":401,\"code\":\"UNAUTHORIZED\",\"message\":\"Log eerst in\",\"time\":\"%s\"}";
-
-  private final Clock clock;
-
-  /** Gebruikt de systeemklok in UTC. */
-  public UnauthorizedEntryPoint() {
-    this(Clock.systemUTC());
-  }
+  private final ErrorResponseWriter writer;
 
   /**
-   * Voor tests: met een vaste klok.
+   * Maakt het antwoord bij 401.
    *
-   * @param clock de klok voor het tijdstip in het antwoord
+   * @param writer schrijft de fout in de vaste vorm
    */
-  UnauthorizedEntryPoint(Clock clock) {
-    this.clock = clock;
+  public UnauthorizedEntryPoint(ErrorResponseWriter writer) {
+    this.writer = writer;
   }
 
   @Override
   public Mono<Void> commence(ServerWebExchange exchange, AuthenticationException ex) {
-    ServerHttpResponse response = exchange.getResponse();
-    response.setStatusCode(HttpStatus.UNAUTHORIZED);
-    response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-    byte[] body = BODY.formatted(clock.instant()).getBytes(StandardCharsets.UTF_8);
-    DataBuffer buffer = response.bufferFactory().wrap(body);
-    return response.writeWith(Mono.just(buffer));
+    return writer.write(exchange, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Log eerst in");
   }
 }

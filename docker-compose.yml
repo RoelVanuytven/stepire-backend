@@ -148,6 +148,7 @@ services:
       - score-service
       - weather-service
       - group-service
+      - redis
     ports:
       - "8083:8083"
     environment:
@@ -157,6 +158,8 @@ services:
       SCORE_SERVICE_BASEURL: score-service:8085
       WEATHER_SERVICE_BASEURL: weather-service:8086
       GROUP_SERVICE_BASEURL: group-service:8087
+      # Tellers van de snelheidsgrenzen (rate limiting)
+      REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?Zet JWT_SECRET in .env (minstens 32 tekens)}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:*,http://127.0.0.1:*}
 

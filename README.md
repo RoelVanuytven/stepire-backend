@@ -16,7 +16,7 @@ Groepsproject voor *Advanced Programming Topics & Mobile Development* (Thomas Mo
 Flutter-app
     |
     v
-api-gateway :8083   (enige ingang: controleert het token; later ook rate limiting)
+api-gateway :8083   (enige ingang: controleert het token en de snelheidsgrens, via Redis)
     |
     |-- /auth/**,
     |   /players/me   --> auth-service    :8081 --> MySQL  (accounts, tokens, profiel)
@@ -139,6 +139,22 @@ Radardata © LibreWXR (CC-BY-4.0) en EUMETNET OPERA; weerdata © MET Norway (CC-
    samen en vraagt namen en kleuren aan de auth-service. Staat een ranking niet (meer) in Redis,
    dan wordt ze eerst opnieuw opgebouwd; na een uur vervalt ze vanzelf.
 
+### Hoe rate limiting werkt
+
+1. Elke route op de gateway heeft de filter `RequestRateLimiter` van Spring Cloud Gateway. De
+   tellers staan in Redis (`RedisRateLimiter`, token bucket): een verzoek kost tokens, er komen er
+   elke seconde bij, en er passen er een beperkt aantal in.
+2. **Per speler** (alle paden met token): de sleutel is `player:<X-Player-Id>`, de id die de
+   gateway zelf uit het token haalt. 10 per seconde, met een piek tot 50 (de kaart vraagt bij het
+   openen 25 vakken tegelijk).
+3. **Per IP-adres** (open paden `/auth/**`: registreren, inloggen, status): sleutel `ip:<adres>`.
+   10 snel na elkaar, daarna 1 per 2 seconden. Achter Caddy is dat het echte adres van de bezoeker
+   (`X-Forwarded-For`).
+4. Te veel? **429** in de vaste foutvorm (`TOO_MANY_REQUESTS`), met de headers
+   `X-RateLimit-Remaining`, `-Replenish-Rate`, `-Burst-Capacity` en `-Requested-Tokens`.
+   `TooManyRequestsHandler` schrijft de fout; de grenzen staan in `api-gateway/.../application.yml`
+   (`stepire.rate-limit`). Valt Redis uit, dan laat de gateway alles door.
+
 Kaartgegevens © OpenStreetMap-bijdragers (ODbL).
 
 ```bash
@@ -193,6 +209,7 @@ Alle variabelen staan met uitleg in [`.env.example`](.env.example). Geheimen kom
 | `MONGO_URI` | walk-service | mongodb://localhost:27017/stepire_walks | Verbinding met MongoDB |
 | `MAP_LOAD_ON_STARTUP` | map-service | true | Straten inladen via Overpass bij de start (zet op false zonder internet) |
 | `OVERPASS_SERVERS` | map-service | 3 publieke servers | Overpass-servers, gescheiden door komma's, in volgorde van proberen |
+| `REDIS_HOST`, `REDIS_PORT` | api-gateway, score-, weather-service | localhost, 6379 | Redis (snelheidsgrenzen, rankings, weercache) |
 | `CORS_ALLOWED_ORIGINS` | api-gateway | `http://localhost:*`, `http://127.0.0.1:*` | Webadressen die de gateway mogen aanroepen (web-versie van de app) |
 
 ## Commando's
@@ -249,10 +266,11 @@ werkt zichzelf elke 5 minuten bij (nieuwe images en nieuwe serverbestanden). All
 
 ## Uitbreidingen (extra's van de opdracht)
 
-Klaar: eigen auth-service met JWT in plaats van GCP OAuth2 (2.3).
+Klaar: eigen auth-service met JWT in plaats van GCP OAuth2 (2.3); rate limiting op de gateway
+met Redis, per speler en per IP-adres (2.5).
 
-Gepland: rate limiting op de gateway (2.5), Kubernetes-manifesten (2.2) met ClusterIP en NodePort
-(2.2.2), Prometheus (2.2.1) en Grafana (2.2.1.1).
+Gepland: Kubernetes-manifesten (2.2) met ClusterIP en NodePort (2.2.2), Prometheus (2.2.1) en
+Grafana (2.2.1.1).
 
 ## Meewerken
 

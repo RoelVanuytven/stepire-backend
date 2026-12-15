@@ -4,14 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.time.Instant;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.http.HttpHeaders;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
@@ -19,31 +13,9 @@ import org.springframework.test.web.reactive.server.WebTestClient;
  * geweigerd, en krijgt de service de juiste {@code X-Player-Id}? De services achter de gateway zijn
  * nagemaakt met {@link DownstreamStub}.
  */
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "stepire.jwt.secret=" + TestTokens.SECRET)
-@AutoConfigureWebTestClient
-class GatewaySecurityIT {
+class GatewaySecurityIT extends AbstractGatewayIT {
 
   private static final String PLAYER_ID = "11111111-2222-3333-4444-555555555555";
-  private static final DownstreamStub STUB = new DownstreamStub();
-
-  @Autowired private WebTestClient webTestClient;
-
-  @DynamicPropertySource
-  static void pointRoutesToStub(DynamicPropertyRegistry registry) {
-    registry.add("AUTH_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
-    registry.add("MAP_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
-    registry.add("WALK_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
-    registry.add("SCORE_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
-    registry.add("WEATHER_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
-    registry.add("GROUP_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
-  }
-
-  @BeforeEach
-  void resetStub() {
-    STUB.reset();
-  }
 
   @Test
   void testProtectedPathWithoutTokenReturns401InFixedForm() {
