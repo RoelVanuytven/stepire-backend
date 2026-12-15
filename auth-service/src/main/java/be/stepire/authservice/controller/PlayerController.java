@@ -2,12 +2,15 @@ package be.stepire.authservice.controller;
 
 import be.stepire.authservice.dto.PlayerResponse;
 import be.stepire.authservice.dto.PlayerUpdateRequest;
+import be.stepire.authservice.dto.ReportRequest;
 import be.stepire.authservice.service.PlayerService;
+import be.stepire.authservice.service.ReportService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -31,6 +34,7 @@ public class PlayerController {
   public static final String PLAYER_ID_HEADER = "X-Player-Id";
 
   private final PlayerService playerService;
+  private final ReportService reportService;
 
   /**
    * Haalt het eigen profiel op.
@@ -66,5 +70,18 @@ public class PlayerController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void deleteMe(@RequestHeader(PLAYER_ID_HEADER) String playerId) {
     playerService.deleteAccount(playerId);
+  }
+
+  /**
+   * Meldknop: een ongepaste spelersnaam melden.
+   *
+   * @param playerId de melder (van de gateway)
+   * @param request de naam en de reden
+   */
+  @PostMapping("/report")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void report(
+      @RequestHeader(PLAYER_ID_HEADER) String playerId, @Valid @RequestBody ReportRequest request) {
+    reportService.report(playerId, request);
   }
 }

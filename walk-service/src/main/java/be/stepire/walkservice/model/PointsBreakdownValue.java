@@ -9,6 +9,7 @@ package be.stepire.walkservice.model;
  * @param weatherPoints extra van de weerbonus
  * @param treasurePoints de schatkist; null bij wandelingen van vóór 0.8.0
  * @param groupPoints extra van de groepsbonus; null bij wandelingen van vóór 0.9.0
+ * @param goldenPoints extra voor een gouden straat; null bij wandelingen van vóór 0.12.0
  */
 public record PointsBreakdownValue(
     int basePoints,
@@ -16,4 +17,5 @@ public record PointsBreakdownValue(
     int discoveryPoints,
     int weatherPoints,
     Integer treasurePoints,
-    Integer groupPoints) {}
+    Integer groupPoints,
+    Integer goldenPoints) {}

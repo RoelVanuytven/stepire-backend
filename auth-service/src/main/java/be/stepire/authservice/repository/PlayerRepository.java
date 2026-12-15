@@ -42,6 +42,14 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
   boolean existsByPlayerNameIgnoreCase(String playerName);
 
   /**
+   * Zoekt een speler op zijn spelersnaam (hoofd- en kleine letters tellen als hetzelfde).
+   *
+   * @param playerName de spelersnaam
+   * @return de speler, als die bestaat
+   */
+  Optional<Player> findByPlayerNameIgnoreCase(String playerName);
+
+  /**
    * Meerdere spelers tegelijk (voor de namen en kleuren op de kaart).
    *
    * @param playerIds de publieke sleutels

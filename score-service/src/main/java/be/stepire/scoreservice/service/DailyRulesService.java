@@ -45,6 +45,7 @@ public class DailyRulesService {
   private final DailyRules dailyRules;
   private final Clock clock;
   private final ApplicationEventPublisher events;
+  private final StatsRecorder statsRecorder;
 
   /**
    * Verwerkt één afgelopen dag voor één speler.
@@ -67,6 +68,8 @@ public class DailyRulesService {
       if (!shield.isHasShield() && shield.getStreakDays() % dailyRules.shieldAfterDays() == 0) {
         shield.setHasShield(true);
         gameEvents.add(playerId, GameEventType.SHIELD_EARNED, null, null, null, null);
+        statsRecorder.update(
+            playerId, stats -> stats.setShieldsEarned(stats.getShieldsEarned() + 1));
       }
     } else {
       shield.setStreakDays(0);
@@ -112,7 +115,8 @@ public class DailyRulesService {
               score.getStreetId(),
               score.getDistrictId(),
               score.getMunicipalityId(),
-              score.getLengthMeters());
+              score.getLengthMeters(),
+              score.getProvinceId());
       boolean wasOwner =
           ownershipService.ownerOf(score.getStreetId()).equals(Optional.of(playerId));
       Optional<String> owner = ownershipService.recompute(street, clock.instant());

@@ -7,6 +7,7 @@ import be.stepire.authservice.exception.PlayerAlreadyExistsException;
 import be.stepire.authservice.exception.PlayerNotFoundException;
 import be.stepire.authservice.mapper.PlayerMapper;
 import be.stepire.authservice.model.Player;
+import be.stepire.authservice.repository.PlayerReportRepository;
 import be.stepire.authservice.repository.PlayerRepository;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +24,7 @@ public class PlayerService {
   private final PlayerMapper playerMapper;
   private final PlayerNameValidator playerNameValidator;
   private final GameDataClient gameDataClient;
+  private final PlayerReportRepository reportRepository;
 
   /**
    * Haalt het profiel van de ingelogde speler op.
@@ -74,6 +76,7 @@ public class PlayerService {
   @Transactional
   public void deleteAccount(String playerId) {
     playerRepository.delete(findPlayer(playerId));
+    reportRepository.deleteAllAbout(playerId);
     gameDataClient.deleteAllOf(playerId);
   }
 

@@ -1,5 +1,6 @@
 package be.stepire.scoreservice.service;
 
+import be.stepire.scoreservice.dto.MapMunicipality;
 import be.stepire.scoreservice.dto.MapStreet;
 import be.stepire.scoreservice.dto.TrackSegment;
 import be.stepire.scoreservice.exception.MapUnavailableException;
@@ -110,6 +111,26 @@ public class MapClient {
     } catch (RestClientException ex) {
       log.warn("Straten ophalen mislukt voor {}: {}", bbox, ex.getMessage());
       throw new MapUnavailableException();
+    }
+  }
+
+  /**
+   * De ingeladen gemeenten met hun provincie.
+   *
+   * @return de gemeenten, of leeg als de map-service niet antwoordt
+   */
+  public List<MapMunicipality> municipalities() {
+    try {
+      MapMunicipality[] result =
+          mapRestClient
+              .get()
+              .uri("/api/map/municipalities")
+              .retrieve()
+              .body(MapMunicipality[].class);
+      return result == null ? List.of() : Arrays.asList(result);
+    } catch (RestClientException ex) {
+      log.warn("Gemeenten ophalen mislukt: {}", ex.getMessage());
+      return List.of();
     }
   }
 }

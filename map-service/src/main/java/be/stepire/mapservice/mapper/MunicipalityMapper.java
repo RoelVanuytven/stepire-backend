@@ -5,6 +5,7 @@ import be.stepire.mapservice.dto.MunicipalityResponse;
 import be.stepire.mapservice.model.District;
 import be.stepire.mapservice.model.Municipality;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.stereotype.Component;
 
 /** Zet een gemeente met haar deelgemeenten om naar wat de app krijgt. */
@@ -28,6 +29,21 @@ public class MunicipalityMapper {
         districts.stream()
             .map(district -> new DistrictResponse(district.getId(), district.getName()))
             .toList(),
-        totalLengthMeters);
+        totalLengthMeters,
+        provinceId(municipality.getProvince()));
+  }
+
+  /**
+   * De provincie als sleutel: kleine letters, spaties worden streepjes ("Vlaams-Brabant" wordt
+   * "vlaams-brabant").
+   *
+   * @param province naam van de provincie, of null
+   * @return de sleutel, of null
+   */
+  public static String provinceId(String province) {
+    if (province == null || province.isBlank()) {
+      return null;
+    }
+    return province.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", "-");
   }
 }

@@ -37,6 +37,8 @@ public class RankingCalculator {
           case STREET -> ownerRepository.sumLengthPerPlayerInStreet(area.areaId());
           case DISTRICT -> ownerRepository.sumLengthPerPlayerInDistrict(area.areaId());
           case MUNICIPALITY -> ownerRepository.sumLengthPerPlayerInMunicipality(area.areaId());
+          case PROVINCE -> ownerRepository.sumLengthPerPlayerInProvince(area.areaId());
+          case COUNTRY -> ownerRepository.sumLengthPerPlayerInCountry();
         };
     return toMap(totals);
   }
@@ -54,6 +56,8 @@ public class RankingCalculator {
           case STREET -> scoreRepository.sumPointsPerPlayerInStreet(area.areaId());
           case DISTRICT -> scoreRepository.sumPointsPerPlayerInDistrict(area.areaId());
           case MUNICIPALITY -> scoreRepository.sumPointsPerPlayerInMunicipality(area.areaId());
+          case PROVINCE -> scoreRepository.sumPointsPerPlayerInProvince(area.areaId());
+          case COUNTRY -> scoreRepository.sumPointsPerPlayerInCountry();
         };
     return toMap(totals);
   }

@@ -69,6 +69,9 @@ public class OwnershipService {
     owner.setLengthMeters(street.lengthMeters());
     owner.setDistrictId(street.districtId());
     owner.setMunicipalityId(street.municipalityId());
+    if (street.provinceId() != null) {
+      owner.setProvinceId(street.provinceId());
+    }
     ownerRepository.save(owner);
     return Optional.of(winner.getPlayerId());
   }

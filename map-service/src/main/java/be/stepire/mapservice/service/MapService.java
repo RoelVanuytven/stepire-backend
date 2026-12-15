@@ -9,10 +9,12 @@ import be.stepire.mapservice.exception.MunicipalityNotFoundException;
 import be.stepire.mapservice.mapper.MunicipalityMapper;
 import be.stepire.mapservice.mapper.StreetMapper;
 import be.stepire.mapservice.model.District;
+import be.stepire.mapservice.model.Municipality;
 import be.stepire.mapservice.model.Street;
 import be.stepire.mapservice.repository.DistrictRepository;
 import be.stepire.mapservice.repository.MunicipalityRepository;
 import be.stepire.mapservice.repository.StreetRepository;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -32,6 +34,7 @@ public class MapService {
   private final MunicipalityMapper municipalityMapper;
   private final StreetMapper streetMapper;
   private final OwnerClient ownerClient;
+  private final GoldenStreetChecker goldenStreetChecker;
 
   /**
    * De gemeenten waarvan de straten ingeladen zijn, elk met haar deelgemeenten.
@@ -66,10 +69,11 @@ public class MapService {
   @Transactional(readOnly = true)
   public List<StreetResponse> getStreets(String bbox) {
     List<Street> streets = findStreets(bbox);
+    Map<String, String> provinces = provinceIds();
     Map<String, OwnerInfo> owners =
         ownerClient.owners(streets.stream().map(Street::getStreetId).toList());
     return streets.stream()
-        .map(street -> streetMapper.toResponse(street, owners.get(street.getStreetId())))
+        .map(street -> toResponse(street, owners.get(street.getStreetId()), provinces))
         .toList();
   }
 
@@ -82,7 +86,8 @@ public class MapService {
    */
   @Transactional(readOnly = true)
   public List<StreetResponse> getStreetsWithoutOwners(String bbox) {
-    return findStreets(bbox).stream().map(street -> streetMapper.toResponse(street, null)).toList();
+    Map<String, String> provinces = provinceIds();
+    return findStreets(bbox).stream().map(street -> toResponse(street, null, provinces)).toList();
   }
 
   /**
@@ -103,11 +108,34 @@ public class MapService {
       throw new MunicipalityNotFoundException();
     }
     List<Street> streets = streetRepository.findByMunicipality(municipalityId);
+    Map<String, String> provinces = provinceIds();
     Map<String, OwnerInfo> owners =
         ownerClient.owners(streets.stream().map(Street::getStreetId).toList());
     return streets.stream()
-        .map(street -> streetMapper.toResponse(street, owners.get(street.getStreetId())))
+        .map(street -> toResponse(street, owners.get(street.getStreetId()), provinces))
         .toList();
+  }
+
+  private StreetResponse toResponse(Street street, OwnerInfo owner, Map<String, String> provinces) {
+    String municipalityId =
+        street.getDistrict() == null ? null : street.getDistrict().getMunicipalityId();
+    return streetMapper.toResponse(
+        street,
+        owner,
+        municipalityId == null ? null : provinces.get(municipalityId),
+        goldenStreetChecker.isGoldenToday(street.getStreetId()));
+  }
+
+  /** Per gemeente haar provincie (een handvol gemeenten: telkens opnieuw lezen is goedkoop). */
+  private Map<String, String> provinceIds() {
+    Map<String, String> provinces = new HashMap<>();
+    for (Municipality municipality : municipalityRepository.findAll()) {
+      String province = MunicipalityMapper.provinceId(municipality.getProvince());
+      if (province != null) {
+        provinces.put(municipality.getId(), province);
+      }
+    }
+    return provinces;
   }
 
   private List<Street> findStreets(String bbox) {

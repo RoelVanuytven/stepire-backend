@@ -17,6 +17,7 @@ import be.stepire.authservice.exception.PlayerAlreadyExistsException;
 import be.stepire.authservice.exception.PlayerNotFoundException;
 import be.stepire.authservice.mapper.PlayerMapper;
 import be.stepire.authservice.model.Player;
+import be.stepire.authservice.repository.PlayerReportRepository;
 import be.stepire.authservice.repository.PlayerRepository;
 import java.util.List;
 import java.util.Optional;
@@ -34,6 +35,7 @@ class PlayerServiceUnitTest {
 
   @Mock private PlayerRepository playerRepository;
   @Mock private GameDataClient gameDataClient;
+  @Mock private PlayerReportRepository reportRepository;
 
   private PlayerService playerService;
   private Player player;
@@ -42,7 +44,11 @@ class PlayerServiceUnitTest {
   void setUp() {
     playerService =
         new PlayerService(
-            playerRepository, new PlayerMapper(), new PlayerNameValidator(), gameDataClient);
+            playerRepository,
+            new PlayerMapper(),
+            new PlayerNameValidator(),
+            gameDataClient,
+            reportRepository);
     player =
         Player.builder()
             .playerId(PLAYER_ID)

@@ -25,6 +25,8 @@ stepire:
   map:
     # Straten inladen via Overpass zodra de service draait (uit in de tests).
     load-on-startup: ${MAP_LOAD_ON_STARTUP:true}
+    # Gouden straat (x3): 1 op 150 straten per dag. Zelfde getal als in de score-service.
+    golden-every: 150
     # Eerste poging kort na het starten; mislukt het, dan elke 10 minuten opnieuw.
     load-initial-delay: PT5S
     load-retry-delay: PT10M

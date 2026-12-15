@@ -166,6 +166,9 @@ class GatewaySecurityIT extends AbstractGatewayIT {
     assertEquals("/api/treasure", STUB.lastPath());
     assertEquals("lat=51.21&lon=5.22", STUB.lastQuery());
 
+    getWithToken("/badges", token).expectStatus().isOk();
+    assertEquals("/api/badges", STUB.lastPath());
+
     webTestClient.get().uri("/notifications").exchange().expectStatus().isUnauthorized();
   }
 

@@ -44,6 +44,7 @@ class DailyRulesServiceUnitTest {
   @Mock private OwnershipService ownershipService;
   @Mock private GameEventService gameEvents;
   @Mock private ApplicationEventPublisher events;
+  @Mock private StatsRecorder statsRecorder;
 
   private DailyRulesService service;
 
@@ -58,7 +59,8 @@ class DailyRulesServiceUnitTest {
             gameEvents,
             DailyRules.defaults(),
             Clock.fixed(Instant.parse("2026-12-15T02:05:00Z"), ZoneOffset.UTC),
-            events);
+            events,
+            statsRecorder);
   }
 
   private PlayerShield saved() {

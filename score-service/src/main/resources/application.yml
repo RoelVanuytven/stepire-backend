@@ -54,6 +54,7 @@ stepire:
       treasure-points: 50           # schatkist gevonden: +50
       treasure-radius-meters: 1000  # de kist ligt hoogstens 1 km van je plaats
       nightly-cron: "0 5 3 * * *"   # elke nacht om 03:05 (tijdzone van de regels)
+      golden-every: 150             # gouden straat (x3): 1 op 150 straten per dag; 0 = uit
 
 management:
   endpoints:

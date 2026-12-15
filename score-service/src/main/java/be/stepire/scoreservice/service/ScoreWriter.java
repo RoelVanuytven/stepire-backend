@@ -48,7 +48,8 @@ public class ScoreWriter {
   private final Clock clock;
   private final ApplicationEventPublisher events;
   private final ActivityRecorder activityRecorder;
-  private final TreasureService treasureService;
+  private final StreetBonuses streetBonuses;
+  private final StatsRecorder statsRecorder;
   private final GameEventService gameEvents;
 
   /**
@@ -78,6 +79,7 @@ public class ScoreWriter {
     results.sort(Comparator.comparingInt(StreetResultResponse::points).reversed());
     int total = results.stream().mapToInt(StreetResultResponse::points).sum();
     activityRecorder.record(request.playerId(), day, countedMeters, total);
+    recordStats(request, results);
     ScoreWalkResponse response =
         new ScoreWalkResponse((int) Math.round(distanceMeters), total, results, breakdown);
     scoredWalkRepository.save(
@@ -116,14 +118,7 @@ public class ScoreWriter {
     if (points.points() == 0) {
       return Optional.empty();
     }
-    int treasure = treasureService.claim(request.playerId(), day, streetId);
-    if (treasure > 0) {
-      points =
-          new StreetPoints(
-              points.points() + treasure,
-              points.countedMeters(),
-              points.breakdown().withTreasure(treasure));
-    }
+    points = streetBonuses.apply(request.playerId(), day, streetId, points);
     Optional<String> ownerBefore = ownershipService.ownerOf(streetId);
     if (score == null) {
       score = StreetScore.builder().playerId(request.playerId()).streetId(streetId).build();
@@ -136,6 +131,9 @@ public class ScoreWriter {
     score.setStreetName(walk.street().name());
     score.setDistrictId(walk.street().districtId());
     score.setMunicipalityId(walk.street().municipalityId());
+    if (walk.street().provinceId() != null) {
+      score.setProvinceId(walk.street().provinceId());
+    }
     scoreRepository.save(score);
     Optional<String> ownerAfter =
         ownershipService.recompute(StreetArea.of(walk.street()), clock.instant());
@@ -150,5 +148,25 @@ public class ScoreWriter {
         new StreetResultResponse(
             streetId, walk.street().name(), points.points(), conquered, coveragePercent));
     return Optional.of(points);
+  }
+
+  private void recordStats(ScoreWalkRequest request, List<StreetResultResponse> results) {
+    if (results.isEmpty()) {
+      return;
+    }
+    String weather = request.weatherBonus() == null ? "NONE" : request.weatherBonus();
+    long full =
+        results.stream()
+            .filter(r -> r.coveragePercent() != null && r.coveragePercent() >= 90)
+            .count();
+    boolean group = request.groupMultiplierOrOne() > 1;
+    statsRecorder.update(
+        request.playerId(),
+        stats -> {
+          stats.setRainWalks(stats.getRainWalks() + ("RAIN".equals(weather) ? 1 : 0));
+          stats.setFrostWalks(stats.getFrostWalks() + ("FROST".equals(weather) ? 1 : 0));
+          stats.setGroupWalks(stats.getGroupWalks() + (group ? 1 : 0));
+          stats.setFullStreets(stats.getFullStreets() + (int) full);
+        });
   }
 }

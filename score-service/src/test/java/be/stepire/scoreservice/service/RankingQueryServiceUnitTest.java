@@ -114,7 +114,7 @@ class RankingQueryServiceUnitTest {
   @Test
   void testUnknownLevelOrTypeIsRefused() {
     assertThrows(
-        InvalidRankingException.class, () -> service.ranking("province", "x", null, null, "a"));
+        InvalidRankingException.class, () -> service.ranking("planeet", "x", null, null, "a"));
     assertThrows(
         InvalidRankingException.class,
         () -> service.ranking("district", "x", "snelheid", null, "a"));

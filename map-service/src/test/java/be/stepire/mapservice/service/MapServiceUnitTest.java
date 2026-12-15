@@ -18,6 +18,7 @@ import be.stepire.mapservice.model.Street;
 import be.stepire.mapservice.repository.DistrictRepository;
 import be.stepire.mapservice.repository.MunicipalityRepository;
 import be.stepire.mapservice.repository.StreetRepository;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,7 +48,8 @@ class MapServiceUnitTest {
             new BboxParser(),
             new MunicipalityMapper(),
             new StreetMapper(),
-            ownerClient);
+            ownerClient,
+            new GoldenStreetChecker(Clock.systemUTC(), 0));
   }
 
   @Test
