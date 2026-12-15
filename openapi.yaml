@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.14.0
+  version: 0.15.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -287,13 +287,18 @@ paths:
       summary: "Lusplanner: hoogstens 3 lussen rond een plaats"
       description: >
         Eigen algoritme over het stratennet van de kaart (geen externe dienst). 8 richtingen, telkens
-        een driehoek terug naar de start; de beste 3 op verwachte punten (1 punt per 10 m, +25% bij
-        90% van een straat, x2 voor een straat waar je nog nooit kwam; zonder weer- of groepsbonus).
-        Lege lijst als er geen straten in de buurt liggen.
+        een driehoek terug naar de start; verwachte punten met de gewone spelregels (1 punt per 10 m,
+        +25% bij 90% van een straat, x2 voor een straat waar je nog nooit kwam; zonder weer- of
+        groepsbonus). Twee manieren (sinds 0.15.0):
+        `km` (vrije lengte met decimalen) geeft de beste 3 op verwachte punten;
+        `minPoints` (minstens zoveel punten) probeert enkele lengtes en geeft de kortste lussen die
+        het doel halen, of als geen enkele lus het haalt de lussen met de meeste punten.
+        `km` en `minPoints` samen = 400. Lege lijst als er geen straten in de buurt liggen.
       parameters:
         - { name: lat, in: query, required: true, schema: { type: number, format: double, minimum: -90, maximum: 90 } }
         - { name: lon, in: query, required: true, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
-        - { name: km, in: query, schema: { type: number, format: double, minimum: 1, maximum: 15, default: 4 } }
+        - { name: km, in: query, description: "Gewenste lengte, bv. 3.7", schema: { type: number, format: double, minimum: 0.5, maximum: 15, default: 4 } }
+        - { name: minPoints, in: query, description: "Minstens zoveel verwachte punten (in plaats van km)", schema: { type: integer, format: int32, minimum: 10, maximum: 3000 } }
       responses:
         "200":
           description: Lussen, de beste eerst
@@ -304,7 +309,7 @@ paths:
                 maxItems: 3
                 items: { $ref: "#/components/schemas/LoopResponse" }
         "400":
-          description: lat, lon of km ongeldig (VALIDATION_ERROR)
+          description: lat, lon, km of minPoints ongeldig, of km en minPoints samen (VALIDATION_ERROR)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }

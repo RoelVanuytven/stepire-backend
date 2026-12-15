@@ -64,7 +64,8 @@ public class MapController {
    * @param playerId de speler (van de gateway)
    * @param lat breedtegraad van de start
    * @param lon lengtegraad van de start
-   * @param km gewenste lengte in km (1 tot 15, standaard 4)
+   * @param km gewenste lengte in km (0,5 tot 15, standaard 4)
+   * @param minPoints minstens zoveel verwachte punten (10 tot 3000), in plaats van km
    * @return hoogstens 3 lussen, de beste eerst
    */
   @GetMapping("/loops")
@@ -72,7 +73,8 @@ public class MapController {
       @RequestHeader("X-Player-Id") String playerId,
       @RequestParam(required = false) Double lat,
       @RequestParam(required = false) Double lon,
-      @RequestParam(required = false) Double km) {
-    return loopService.plan(playerId, lat, lon, km);
+      @RequestParam(required = false) Double km,
+      @RequestParam(required = false) Integer minPoints) {
+    return loopService.plan(playerId, lat, lon, km, minPoints);
   }
 }

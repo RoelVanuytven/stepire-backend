@@ -2,7 +2,7 @@ package be.stepire.mapservice.exception;
 
 import org.springframework.http.HttpStatus;
 
-/** lat, lon of km van de lusplanner ontbreekt of ligt buiten het bereik. */
+/** lat, lon, km of minPoints van de lusplanner ontbreekt, ligt buiten het bereik of botst. */
 public class InvalidLoopRequestException extends StepireException {
 
   /** Maakt de fout met de vaste melding. */
@@ -10,6 +10,7 @@ public class InvalidLoopRequestException extends StepireException {
     super(
         HttpStatus.BAD_REQUEST,
         "VALIDATION_ERROR",
-        "lat en lon zijn verplicht; km ligt tussen 1 en 15");
+        "lat en lon zijn verplicht; km ligt tussen 0,5 en 15 of minPoints tussen 10 en 3000"
+            + " (niet allebei)");
   }
 }
