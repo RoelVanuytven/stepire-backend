@@ -1,0 +1,58 @@
+# Alle Kubernetes-manifesten van Stepire, samengebracht met kustomize (zit in kubectl):
+#
+#   kubectl apply --server-side -k deploy/k8s     # alles aanmaken of bijwerken
+#   kubectl kustomize deploy/k8s                  # tonen wat er zou gebeuren
+#
+# NIET in Git (maakt switch-to-k3s.sh op de server aan):
+#   - Secret stepire-secrets (namespace stepire): MYSQL_ROOT_PASSWORD, JWT_SECRET en optioneel
+#     OPENWEATHERMAP_API_KEY
+#   - ConfigMap stepire-site (namespace monitoring): SITE_ADDRESS, het publieke adres
+#   - Secret grafana-admin (namespace monitoring): het wachtwoord van Grafana (grafana-password.sh)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespaces.yaml
+  # databanken (namespace stepire)
+  - databases/mysql.yaml
+  - databases/mongo.yaml
+  - databases/redis.yaml
+  # services (namespace stepire); enkel de gateway is een NodePort
+  - services/auth-service.yaml
+  - services/map-service.yaml
+  - services/walk-service.yaml
+  - services/score-service.yaml
+  - services/weather-service.yaml
+  - services/group-service.yaml
+  - services/api-gateway.yaml
+  # monitoring (namespace monitoring)
+  - monitoring/prometheus.yaml
+  - monitoring/grafana.yaml
+
+# Configuratiebestanden als ConfigMap. Kustomize zet een hash achter de naam: verandert een
+# bestand, dan verandert de naam en herstart de pod vanzelf met de nieuwe versie.
+configMapGenerator:
+  - name: prometheus-config
+    namespace: monitoring
+    files:
+      - monitoring/prometheus.yml
+  - name: grafana-datasources
+    namespace: monitoring
+    files:
+      - datasource.yaml=monitoring/grafana/datasource.yaml
+  - name: grafana-dashboard-provider
+    namespace: monitoring
+    files:
+      - dashboards.yaml=monitoring/grafana/dashboards.yaml
+  - name: grafana-dashboards
+    namespace: monitoring
+    files:
+      - monitoring/grafana/dashboards/stepire-api-gateway.json
+      - monitoring/grafana/dashboards/stepire-auth-service.json
+      - monitoring/grafana/dashboards/stepire-group-service.json
+      - monitoring/grafana/dashboards/stepire-map-service.json
+      - monitoring/grafana/dashboards/stepire-overzicht.json
+      - monitoring/grafana/dashboards/stepire-score-service.json
+      - monitoring/grafana/dashboards/stepire-walk-service.json
+      - monitoring/grafana/dashboards/stepire-weather-service.json
+      - monitoring/grafana/dashboards/stepire-weerbronnen.json

@@ -1,0 +1,86 @@
+# Weerbonus (radar en temperatuur), cache in Redis. De sleutel van OpenWeatherMap is optioneel.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weather-service
+  namespace: stepire
+  labels:
+    app: weather-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: weather-service
+  template:
+    metadata:
+      labels:
+        app: weather-service
+    spec:
+      # Geen automatische omgevingsvariabelen per Service (zoals REDIS_PORT=tcp://...): die zouden
+      # botsen met onze eigen variabelen.
+      enableServiceLinks: false
+      containers:
+        - name: weather-service
+          image: docker.io/roelvanuytven/stepire-weather-service:latest
+          # Altijd de nieuwste versie ophalen bij een (her)start; update.sh herstart bij een nieuw
+          # image op Docker Hub.
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8086
+          env:
+            - name: REDIS_HOST
+              value: "redis"
+            - name: OPENWEATHERMAP_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: stepire-secrets
+                  key: OPENWEATHERMAP_API_KEY
+                  optional: true
+            # /actuator/health/liveness en /readiness voor de probes hieronder
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx320m"
+          # Geheugen: vaste grens voor de JVM (-Xmx) plus ruimte voor de rest van de JVM.
+          resources:
+            requests:
+              memory: 448Mi
+              cpu: 50m
+            limits:
+              memory: 640Mi
+          # Een JVM start traag (op 2 ARM-kernen soms 1-2 minuten): tot 5 minuten geduld.
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+---
+# Enkel binnen de cluster bereikbaar (ClusterIP), op de naam weather-service:8086.
+apiVersion: v1
+kind: Service
+metadata:
+  name: weather-service
+  namespace: stepire
+  labels:
+    app: weather-service
+spec:
+  type: ClusterIP
+  selector:
+    app: weather-service
+  ports:
+    - name: http
+      port: 8086
+      targetPort: http

@@ -1,0 +1,16 @@
+# Caddy op de VM zelf (niet in de cluster), vóór Kubernetes: zoals een load balancer bij een
+# cloudprovider. Vraagt zelf een gratis HTTPS-certificaat aan (Let's Encrypt) en stuurt door naar
+# de NodePorts van de cluster:
+#   /grafana/...  -> Grafana  (NodePort 30300, met login)
+#   al de rest    -> gateway  (NodePort 30083)
+# SITE_ADDRESS (bv. 152-70-59-254.sslip.io) en NODE_IP (het interne IP-adres van de VM) zet
+# switch-to-k3s.sh in /etc/systemd/system/caddy.service.d/stepire.conf.
+{$SITE_ADDRESS} {
+	encode gzip
+	handle /grafana* {
+		reverse_proxy {$NODE_IP}:30300
+	}
+	handle {
+		reverse_proxy {$NODE_IP}:30083
+	}
+}

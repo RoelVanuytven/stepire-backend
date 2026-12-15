@@ -1,0 +1,91 @@
+# Groepen (databank stepire_group).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: group-service
+  namespace: stepire
+  labels:
+    app: group-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: group-service
+  template:
+    metadata:
+      labels:
+        app: group-service
+    spec:
+      # Geen automatische omgevingsvariabelen per Service (zoals REDIS_PORT=tcp://...): die zouden
+      # botsen met onze eigen variabelen.
+      enableServiceLinks: false
+      containers:
+        - name: group-service
+          image: docker.io/roelvanuytven/stepire-group-service:latest
+          # Altijd de nieuwste versie ophalen bij een (her)start; update.sh herstart bij een nieuw
+          # image op Docker Hub.
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8087
+          env:
+            - name: MYSQL_DB_HOST
+              value: "mysql"
+            - name: MYSQL_DB_PORT
+              value: "3306"
+            - name: MYSQL_DB_USERNAME
+              value: "root"
+            - name: MYSQL_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: stepire-secrets
+                  key: MYSQL_ROOT_PASSWORD
+            - name: AUTH_SERVICE_BASEURL
+              value: "auth-service:8081"
+            # /actuator/health/liveness en /readiness voor de probes hieronder
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx320m"
+          # Geheugen: vaste grens voor de JVM (-Xmx) plus ruimte voor de rest van de JVM.
+          resources:
+            requests:
+              memory: 448Mi
+              cpu: 50m
+            limits:
+              memory: 640Mi
+          # Een JVM start traag (op 2 ARM-kernen soms 1-2 minuten): tot 5 minuten geduld.
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+---
+# Enkel binnen de cluster bereikbaar (ClusterIP), op de naam group-service:8087.
+apiVersion: v1
+kind: Service
+metadata:
+  name: group-service
+  namespace: stepire
+  labels:
+    app: group-service
+spec:
+  type: ClusterIP
+  selector:
+    app: group-service
+  ports:
+    - name: http
+      port: 8087
+      targetPort: http

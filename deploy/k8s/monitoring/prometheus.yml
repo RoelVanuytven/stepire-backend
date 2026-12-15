@@ -1,0 +1,31 @@
+# Configuratie van Prometheus: elke 15 seconden de meetwaarden van elke service ophalen
+# (/actuator/prometheus, gemaakt door Micrometer). De adressen zijn de ClusterIP-namen in de
+# namespace stepire. Het label "service" gebruikt Grafana om per service te kiezen.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: stepire
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api-gateway-management.stepire.svc:9083"]
+        labels: { service: api-gateway }
+      - targets: ["auth-service.stepire.svc:8081"]
+        labels: { service: auth-service }
+      - targets: ["map-service.stepire.svc:8082"]
+        labels: { service: map-service }
+      - targets: ["walk-service.stepire.svc:8084"]
+        labels: { service: walk-service }
+      - targets: ["score-service.stepire.svc:8085"]
+        labels: { service: score-service }
+      - targets: ["weather-service.stepire.svc:8086"]
+        labels: { service: weather-service }
+      - targets: ["group-service.stepire.svc:8087"]
+        labels: { service: group-service }
+
+  # Prometheus zelf (handig om te zien dat het ophalen lukt)
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: { service: prometheus }
