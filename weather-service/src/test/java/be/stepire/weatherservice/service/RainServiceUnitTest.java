@@ -13,6 +13,7 @@ import be.stepire.weatherservice.TestWeather;
 import be.stepire.weatherservice.dto.RadarFrame;
 import be.stepire.weatherservice.dto.RainReading;
 import be.stepire.weatherservice.exception.WeatherSourceException;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -36,6 +37,8 @@ class RainServiceUnitTest {
   @Mock private LibreWxrClient libreWxrClient;
   @Mock private OperaClient operaClient;
 
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+  private final WeatherMetrics metrics = new WeatherMetrics(registry);
   private RainService service;
   private final List<RadarFrame> frames = new ArrayList<>();
 
@@ -47,7 +50,8 @@ class RainServiceUnitTest {
             operaClient,
             new FrameSelector(),
             TestWeather.properties(""),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            metrics);
     // Beelden om de 10 minuten van 06:00 tot 07:50.
     for (int i = 0; i < 12; i++) {
       Instant time = Instant.parse("2026-12-15T06:00:00Z").plusSeconds(600L * i);
@@ -84,6 +88,8 @@ class RainServiceUnitTest {
             LAT, LON, Instant.parse("2026-12-15T07:00:00Z"), Instant.parse("2026-12-15T07:30:00Z"));
 
     assertEquals(Optional.of(new RainReading(false, "EUMETNET OPERA")), result);
+    assertEquals(1.0, answers("EUMETNET OPERA"), "de reserve werd gebruikt");
+    assertEquals(0.0, answers(LibreWxrClient.SOURCE));
   }
 
   @Test
@@ -103,6 +109,7 @@ class RainServiceUnitTest {
         .thenThrow(new WeatherSourceException("plat", null));
 
     assertTrue(service.rainDuring(LAT, LON, NOW, NOW).isEmpty());
+    assertEquals(1.0, answers(WeatherMetrics.NO_SOURCE));
   }
 
   @Test
@@ -112,5 +119,9 @@ class RainServiceUnitTest {
 
     assertTrue(service.rainDuring(LAT, LON, yesterday, yesterday.plusSeconds(1800)).isEmpty());
     verify(operaClient, never()).precipitationAt(any(), anyDouble(), anyDouble());
+  }
+
+  private double answers(String source) {
+    return registry.counter("stepire.weather.answers", "kind", "rain", "source", source).count();
   }
 }

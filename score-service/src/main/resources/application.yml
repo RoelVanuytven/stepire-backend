@@ -51,4 +51,13 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # prometheus: meetwaarden voor Prometheus (verzoeken, fouten, responstijd, JVM-geheugen)
+        include: health,info,prometheus
+  metrics:
+    # Elke meetwaarde krijgt de naam van de service mee, zodat Grafana per service kan filteren.
+    tags:
+      application: ${spring.application.name}
+    # Histogram van de responstijd, zodat Grafana percentielen (p95) kan tonen.
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

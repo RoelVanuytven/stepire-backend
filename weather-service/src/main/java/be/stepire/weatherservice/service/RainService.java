@@ -44,6 +44,7 @@ public class RainService {
   private final FrameSelector frameSelector;
   private final WeatherProperties properties;
   private final Clock clock;
+  private final WeatherMetrics metrics;
 
   /**
    * Regende het op deze plaats tussen twee tijdstippen? Voor "nu" zijn beide tijdstippen gelijk.
@@ -55,6 +56,12 @@ public class RainService {
    * @return het antwoord met de radar die het gaf, of leeg als geen enkele radar het weet
    */
   public Optional<RainReading> rainDuring(double lat, double lon, Instant from, Instant to) {
+    Optional<RainReading> reading = askSources(lat, lon, from, to);
+    metrics.answered("rain", reading.map(RainReading::source).orElse(WeatherMetrics.NO_SOURCE));
+    return reading;
+  }
+
+  private Optional<RainReading> askSources(double lat, double lon, Instant from, Instant to) {
     try {
       Optional<RainReading> libre = fromLibreWxr(lat, lon, from, to);
       if (libre.isPresent()) {

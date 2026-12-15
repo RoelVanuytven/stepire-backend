@@ -38,6 +38,7 @@ public class OpenWeatherMapClient {
   private final WeatherCacheRepository cache;
   private final JsonMapper jsonMapper;
   private final Clock clock;
+  private final WeatherMetrics metrics;
 
   /**
    * Staat er een sleutel in de instellingen?
@@ -71,7 +72,7 @@ public class OpenWeatherMapClient {
         cache
             .get(key)
             .orElseGet(() -> {
-              String fetched = fetch(latText, lonText);
+              String fetched = metrics.timed(SOURCE, () -> fetch(latText, lonText));
               cache.put(key, fetched, CURRENT_CACHE);
               return fetched;
             });
