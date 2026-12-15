@@ -66,4 +66,18 @@ public class OwnerQueryService {
         municipalities,
         dailyRulesService.status(playerId));
   }
+
+  /**
+   * Welke van deze straten de speler al eens wandelde (voor de lusplanner: nieuwe straten x2).
+   *
+   * @param playerId de speler
+   * @param streetIds de straten
+   * @return de straten waar hij al punten haalde
+   */
+  @Transactional(readOnly = true)
+  public List<String> knownStreets(String playerId, List<String> streetIds) {
+    return streetIds.isEmpty()
+        ? List.of()
+        : scoreRepository.findKnownStreetIds(playerId, streetIds);
+  }
 }

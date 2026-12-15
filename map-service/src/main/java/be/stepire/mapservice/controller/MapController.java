@@ -1,11 +1,14 @@
 package be.stepire.mapservice.controller;
 
+import be.stepire.mapservice.dto.LoopResponse;
 import be.stepire.mapservice.dto.MunicipalityResponse;
 import be.stepire.mapservice.dto.StreetResponse;
+import be.stepire.mapservice.service.LoopService;
 import be.stepire.mapservice.service.MapService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MapController {
 
   private final MapService mapService;
+  private final LoopService loopService;
 
   /**
    * De ingeladen gemeenten met hun deelgemeenten.
@@ -40,5 +44,23 @@ public class MapController {
   @GetMapping("/streets")
   public List<StreetResponse> getStreets(@RequestParam String bbox) {
     return mapService.getStreets(bbox);
+  }
+
+  /**
+   * Lussen rond een plaats (lusplanner).
+   *
+   * @param playerId de speler (van de gateway)
+   * @param lat breedtegraad van de start
+   * @param lon lengtegraad van de start
+   * @param km gewenste lengte in km (1 tot 15, standaard 4)
+   * @return hoogstens 3 lussen, de beste eerst
+   */
+  @GetMapping("/loops")
+  public List<LoopResponse> getLoops(
+      @RequestHeader("X-Player-Id") String playerId,
+      @RequestParam(required = false) Double lat,
+      @RequestParam(required = false) Double lon,
+      @RequestParam(required = false) Double km) {
+    return loopService.plan(playerId, lat, lon, km);
   }
 }

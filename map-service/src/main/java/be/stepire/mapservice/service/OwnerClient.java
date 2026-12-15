@@ -5,6 +5,7 @@ import be.stepire.mapservice.dto.OwnersRequest;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -52,6 +53,33 @@ public class OwnerClient {
     } catch (RestClientException ex) {
       log.warn("Eigenaars niet beschikbaar: {}", ex.getMessage());
       return Map.of();
+    }
+  }
+
+  /**
+   * Welke van deze straten de speler al eens wandelde (dan zijn ze niet meer nieuw voor hem).
+   *
+   * @param playerId de speler
+   * @param streetIds de straten
+   * @return de straten waar hij al punten haalde; alles bij een fout (dan beloven we geen x2)
+   */
+  public Set<String> knownStreets(String playerId, List<String> streetIds) {
+    if (streetIds.isEmpty()) {
+      return Set.of();
+    }
+    try {
+      String[] known =
+          scoreRestClient
+              .post()
+              .uri("/api/internal/players/{playerId}/known-streets", playerId)
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(new OwnersRequest(streetIds))
+              .retrieve()
+              .body(String[].class);
+      return known == null ? Set.of() : Set.of(known);
+    } catch (RestClientException ex) {
+      log.warn("Gekende straten niet beschikbaar: {}", ex.getMessage());
+      return Set.copyOf(streetIds);
     }
   }
 }
