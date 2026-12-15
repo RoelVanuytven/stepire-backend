@@ -28,6 +28,8 @@ stepire:
     # die niet binnen de tijd, dan is de bonus NONE: de wandeling gaat altijd door.
     weather-service-url: http://${WEATHER_SERVICE_BASEURL:localhost:8086}
     weather-timeout: PT10S
+    # Groepswandeling: aanwezigheid en groepsbonus vragen we aan de group-service.
+    group-service-url: http://${GROUP_SERVICE_BASEURL:localhost:8087}
 
 management:
   endpoints:

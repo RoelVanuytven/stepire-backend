@@ -91,6 +91,15 @@ class PointsCalculatorUnitTest {
   }
 
   @Test
+  void testGroupBonusComesAfterTheWeather() {
+    // 50 punten (volledig, eerste keer) x 1,5 regen = 75; x 1,35 groep = 101,25 -> 101 (+26).
+    StreetPoints points = calculator.calculate(202, 202, 1.0, true, 0, 1.5, 1.35);
+
+    assertEquals(new PointsBreakdown(20, 5, 25, 25, 0, 26), points.breakdown());
+    assertEquals(101, points.points());
+  }
+
+  @Test
   void testWeatherMultiplierFromTheRules() {
     ScoreRules rules = ScoreRules.defaults();
 

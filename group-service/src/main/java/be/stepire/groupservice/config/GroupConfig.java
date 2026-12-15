@@ -10,7 +10,7 @@ import org.springframework.web.client.RestClient;
 
 /** Zet de instellingen en de HTTP-client naar de auth-service klaar. */
 @Configuration
-@EnableConfigurationProperties(GroupProperties.class)
+@EnableConfigurationProperties({GroupProperties.class, GroupWalkRules.class})
 public class GroupConfig {
 
   /**
@@ -29,5 +29,20 @@ public class GroupConfig {
         .requestFactory(factory)
         .baseUrl(properties.authServiceUrl())
         .build();
+  }
+
+  /**
+   * Client naar de score-service (punten per maand en rijk van de leden).
+   *
+   * @param rules de regels met het adres
+   * @param properties de instellingen (time-out)
+   * @return de client
+   */
+  @Bean
+  public RestClient scoreRestClient(GroupWalkRules rules, GroupProperties properties) {
+    HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+    JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
+    factory.setReadTimeout(properties.timeout());
+    return RestClient.builder().requestFactory(factory).baseUrl(rules.scoreServiceUrl()).build();
   }
 }

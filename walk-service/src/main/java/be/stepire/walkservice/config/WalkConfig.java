@@ -40,6 +40,18 @@ public class WalkConfig {
     return client(properties.weatherServiceUrl(), properties.weatherTimeout());
   }
 
+  /**
+   * Client naar de group-service (aanwezigheid bij een groepswandeling). Wacht even lang als op de
+   * weerbonus: antwoordt ze niet, dan is er geen groepsbonus.
+   *
+   * @param properties de instellingen
+   * @return de client
+   */
+  @Bean
+  public RestClient groupRestClient(WalkProperties properties) {
+    return client(properties.groupServiceUrl(), properties.weatherTimeout());
+  }
+
   private RestClient client(String baseUrl, Duration timeout) {
     HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);

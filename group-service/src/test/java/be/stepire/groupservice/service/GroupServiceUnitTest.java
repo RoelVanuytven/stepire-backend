@@ -16,6 +16,9 @@ import be.stepire.groupservice.exception.OwnerCannotLeaveException;
 import be.stepire.groupservice.model.GroupMember;
 import be.stepire.groupservice.model.WalkGroup;
 import be.stepire.groupservice.repository.GroupMemberRepository;
+import be.stepire.groupservice.repository.GroupWalkParticipantRepository;
+import be.stepire.groupservice.repository.GroupWalkPingRepository;
+import be.stepire.groupservice.repository.GroupWalkRepository;
 import be.stepire.groupservice.repository.WalkGroupRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -40,6 +43,9 @@ class GroupServiceUnitTest {
   @Mock private WalkGroupRepository groupRepository;
   @Mock private GroupMemberRepository memberRepository;
   @Mock private GroupQueryService queryService;
+  @Mock private GroupWalkRepository walkRepository;
+  @Mock private GroupWalkParticipantRepository participantRepository;
+  @Mock private GroupWalkPingRepository pingRepository;
 
   private GroupService service;
 
@@ -49,6 +55,9 @@ class GroupServiceUnitTest {
         new GroupService(
             groupRepository,
             memberRepository,
+            walkRepository,
+            participantRepository,
+            pingRepository,
             queryService,
             new GroupNameValidator(),
             Clock.fixed(NOW, ZoneOffset.UTC));

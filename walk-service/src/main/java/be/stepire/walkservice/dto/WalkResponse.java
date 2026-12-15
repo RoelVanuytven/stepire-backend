@@ -18,6 +18,7 @@ import lombok.Builder;
  * @param weatherBonus NONE, RAIN of FROST
  * @param streets de straten met punten
  * @param breakdown opbouw van de punten; null zolang ze niet berekend zijn
+ * @param groupSize aantal aanwezigen bij een groepswandeling (jij meegeteld), of null
  * @param track het spoor als [lon, lat]-punten; null in de lijst
  */
 @Builder
@@ -33,4 +34,5 @@ public record WalkResponse(
     String weatherBonus,
     List<WalkStreetResponse> streets,
     PointsBreakdownResponse breakdown,
+    Integer groupSize,
     List<List<Double>> track) {}

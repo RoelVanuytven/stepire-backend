@@ -35,6 +35,8 @@ spec:
               value: "score-service:8085"
             - name: WEATHER_SERVICE_BASEURL
               value: "weather-service:8086"
+            - name: GROUP_SERVICE_BASEURL
+              value: "group-service:8087"
             # /actuator/health/liveness en /readiness voor de probes hieronder
             - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
               value: "true"

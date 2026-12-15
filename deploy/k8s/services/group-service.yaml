@@ -42,6 +42,8 @@ spec:
                   key: MYSQL_ROOT_PASSWORD
             - name: AUTH_SERVICE_BASEURL
               value: "auth-service:8081"
+            - name: SCORE_SERVICE_BASEURL
+              value: "score-service:8085"
             # /actuator/health/liveness en /readiness voor de probes hieronder
             - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
               value: "true"

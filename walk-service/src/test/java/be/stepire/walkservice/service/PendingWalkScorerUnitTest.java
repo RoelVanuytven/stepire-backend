@@ -60,7 +60,8 @@ class PendingWalkScorerUnitTest {
             Duration.ofSeconds(5),
             enabled,
             "http://weather",
-            Duration.ofSeconds(5)),
+            Duration.ofSeconds(5),
+            "http://group"),
         repository,
         scorer);
   }

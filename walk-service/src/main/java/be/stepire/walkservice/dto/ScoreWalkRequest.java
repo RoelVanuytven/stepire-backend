@@ -12,6 +12,7 @@ import java.util.List;
  * @param endedAt einde van de wandeling
  * @param points de ruwe GPS-punten
  * @param weatherBonus NONE, RAIN of FROST; de score-service rekent er de vermenigvuldiging mee
+ * @param groupMultiplier groepsbonus (1,2 tot 1,5), of null zonder groepswandeling
  */
 public record ScoreWalkRequest(
     String walkId,
@@ -19,4 +20,5 @@ public record ScoreWalkRequest(
     Instant startedAt,
     Instant endedAt,
     List<GpsPointRequest> points,
-    String weatherBonus) {}
+    String weatherBonus,
+    Double groupMultiplier) {}

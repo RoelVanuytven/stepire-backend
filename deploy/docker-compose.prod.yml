@@ -98,6 +98,7 @@ services:
       MONGO_URI: mongodb://mongo-walks:27017/stepire_walks
       SCORE_SERVICE_BASEURL: score-service:8085
       WEATHER_SERVICE_BASEURL: weather-service:8086
+      GROUP_SERVICE_BASEURL: group-service:8087
       JAVA_TOOL_OPTIONS: -Xmx384m
 
   # Punten, eigenaars en rankings (databank stepire_score in dezelfde MySQL-server; rankings
@@ -147,6 +148,7 @@ services:
       MYSQL_DB_USERNAME: root
       MYSQL_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       AUTH_SERVICE_BASEURL: auth-service:8081
+      SCORE_SERVICE_BASEURL: score-service:8085
       JAVA_TOOL_OPTIONS: -Xmx320m
 
   api-gateway:

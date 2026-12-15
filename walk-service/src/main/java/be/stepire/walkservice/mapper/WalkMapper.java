@@ -36,6 +36,7 @@ public class WalkMapper {
         .weatherBonus(walk.getWeatherBonus())
         .streets(walk.getStreets() == null ? List.of() : toStreetResponses(walk.getStreets()))
         .breakdown(toBreakdownResponse(walk.getBreakdown()))
+        .groupSize(walk.getGroupSize())
         .track(withTrack ? trackOf(walk) : null)
         .build();
   }
@@ -99,7 +100,8 @@ public class WalkMapper {
             breakdown.fullStreetPoints(),
             breakdown.discoveryPoints(),
             breakdown.weatherPoints(),
-            breakdown.treasurePoints());
+            breakdown.treasurePoints(),
+            breakdown.groupPoints());
   }
 
   private PointsBreakdownResponse toBreakdownResponse(PointsBreakdownValue value) {
@@ -110,7 +112,8 @@ public class WalkMapper {
             value.fullStreetPoints(),
             value.discoveryPoints(),
             value.weatherPoints(),
-            value.treasurePoints());
+            value.treasurePoints(),
+            value.groupPoints());
   }
 
   private List<List<Double>> trackOf(Walk walk) {

@@ -15,8 +15,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Hoeveel meter een speler op één dag in de straten van het spel wandelde. Tabel {@code
- * player_day}. Vanaf 500 m is het een actieve dag (1%-regel en schild).
+ * Hoeveel meter een speler op één dag in de straten van het spel wandelde en hoeveel punten hij
+ * haalde. Tabel {@code player_day}. Vanaf 500 m is het een actieve dag (1%-regel en schild); de
+ * punten tellen voor de maandscore van verenigingen.
  */
 @Entity
 @Table(
@@ -41,4 +42,7 @@ public class PlayerDay {
 
   @Column(nullable = false)
   private int meters;
+
+  /** Punten van die dag; null bij rijen van vóór 0.9.0. */
+  private Integer points;
 }

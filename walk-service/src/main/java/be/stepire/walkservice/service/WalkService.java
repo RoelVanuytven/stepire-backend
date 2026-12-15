@@ -1,5 +1,6 @@
 package be.stepire.walkservice.service;
 
+import be.stepire.walkservice.dto.PresenceResponse;
 import be.stepire.walkservice.dto.WalkRequest;
 import be.stepire.walkservice.dto.WalkResponse;
 import be.stepire.walkservice.dto.WalkUpdateRequest;
@@ -31,6 +32,7 @@ public class WalkService {
   private final TrackBuilder trackBuilder;
   private final WalkScorer walkScorer;
   private final WeatherClient weatherClient;
+  private final GroupClient groupClient;
   private final Clock clock;
 
   /**
@@ -56,6 +58,12 @@ public class WalkService {
             .createdAt(clock.instant())
             .build();
     walk.setTrack(trackBuilder.build(walk.getPoints()));
+    if (request.groupWalkId() != null && !request.groupWalkId().isBlank()) {
+      PresenceResponse presence = groupClient.presence(request.groupWalkId(), playerId);
+      walk.setGroupWalkId(request.groupWalkId());
+      walk.setGroupSize(presence.presentCount());
+      walk.setGroupMultiplier(presence.multiplier() > 1 ? presence.multiplier() : null);
+    }
     walkScorer.tryScore(walk);
     return walkMapper.toResponse(walkRepository.save(walk), true);
   }

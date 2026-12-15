@@ -3,6 +3,7 @@ package be.stepire.scoreservice.repository;
 import be.stepire.scoreservice.dto.MunicipalityTotal;
 import be.stepire.scoreservice.dto.PlayerTotal;
 import be.stepire.scoreservice.model.StreetOwner;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -63,4 +64,15 @@ public interface StreetOwnerRepository extends JpaRepository<StreetOwner, String
       "select new be.stepire.scoreservice.dto.PlayerTotal(o.playerId, sum(o.lengthMeters))"
           + " from StreetOwner o where o.municipalityId = :areaId group by o.playerId")
   List<PlayerTotal> sumLengthPerPlayerInMunicipality(@Param("areaId") String municipalityId);
+
+  /**
+   * Het rijk van elk van deze spelers.
+   *
+   * @param playerIds de spelers
+   * @return per speler de lengte van zijn straten (spelers zonder straten ontbreken)
+   */
+  @Query(
+      "select new be.stepire.scoreservice.dto.PlayerTotal(o.playerId, sum(o.lengthMeters))"
+          + " from StreetOwner o where o.playerId in :playerIds group by o.playerId")
+  List<PlayerTotal> sumLengthPerPlayer(@Param("playerIds") Collection<String> playerIds);
 }
