@@ -32,6 +32,17 @@ public interface StreetRepository extends JpaRepository<Street, Long> {
       @Param("maxLat") double maxLat);
 
   /**
+   * Alle straten van één gemeente (voor offline gebruik in de app).
+   *
+   * @param municipalityId de gemeente
+   * @return de straten, op naam
+   */
+  @Query(
+      "select s from Street s join fetch s.district d where d.municipalityId = :municipalityId"
+          + " order by s.name, s.streetId")
+  List<Street> findByMunicipality(@Param("municipalityId") String municipalityId);
+
+  /**
    * Wist alle straten van één gemeente (voor het opnieuw inladen).
    *
    * @param municipalityId sleutel van de gemeente

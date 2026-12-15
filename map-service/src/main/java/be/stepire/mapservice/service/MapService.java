@@ -5,6 +5,7 @@ import be.stepire.mapservice.dto.MunicipalityLength;
 import be.stepire.mapservice.dto.MunicipalityResponse;
 import be.stepire.mapservice.dto.OwnerInfo;
 import be.stepire.mapservice.dto.StreetResponse;
+import be.stepire.mapservice.exception.MunicipalityNotFoundException;
 import be.stepire.mapservice.mapper.MunicipalityMapper;
 import be.stepire.mapservice.mapper.StreetMapper;
 import be.stepire.mapservice.model.District;
@@ -82,6 +83,31 @@ public class MapService {
   @Transactional(readOnly = true)
   public List<StreetResponse> getStreetsWithoutOwners(String bbox) {
     return findStreets(bbox).stream().map(street -> streetMapper.toResponse(street, null)).toList();
+  }
+
+  /**
+   * Alle straten van één ingeladen gemeente, met hun eigenaar (voor "Download mijn gemeente").
+   *
+   * @param municipalityId de gemeente
+   * @return de straten, op naam
+   * @throws MunicipalityNotFoundException als de gemeente niet ingeladen is
+   */
+  @Transactional(readOnly = true)
+  public List<StreetResponse> getMunicipalityStreets(String municipalityId) {
+    boolean loaded =
+        municipalityRepository
+            .findById(municipalityId)
+            .map(municipality -> municipality.getLoadedAt() != null)
+            .orElse(false);
+    if (!loaded) {
+      throw new MunicipalityNotFoundException();
+    }
+    List<Street> streets = streetRepository.findByMunicipality(municipalityId);
+    Map<String, OwnerInfo> owners =
+        ownerClient.owners(streets.stream().map(Street::getStreetId).toList());
+    return streets.stream()
+        .map(street -> streetMapper.toResponse(street, owners.get(street.getStreetId())))
+        .toList();
   }
 
   private List<Street> findStreets(String bbox) {

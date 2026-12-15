@@ -196,4 +196,19 @@ class MapControllerIT extends AbstractIT {
         .perform(get("/api/map/loops").param("lat", "51.15").param("lon", "5.03"))
         .andExpect(status().isUnauthorized());
   }
+
+  @Test
+  void testAllStreetsOfAMunicipalityForOffline() throws Exception {
+    loadTestgem();
+
+    mockMvc
+        .perform(get("/api/map/municipalities/testgem/streets"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].municipalityId").value("testgem"))
+        .andExpect(jsonPath("$[0].lines").isArray());
+    mockMvc
+        .perform(get("/api/map/municipalities/onbekend/streets"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("MUNICIPALITY_NOT_FOUND"));
+  }
 }
