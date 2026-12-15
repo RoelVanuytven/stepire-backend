@@ -93,6 +93,18 @@ spring:
                   args:
                     rate-limiter: "#{@playerRateLimiter}"
                     key-resolver: "#{@playerKeyResolver}"
+            # /notifications en /treasure -> /api/... op de score-service (meldingen en schatkist).
+            # Token verplicht.
+            - id: score-service-game
+              uri: http://${SCORE_SERVICE_BASEURL:localhost:8085}
+              predicates:
+                - Path=/notifications/**, /notifications, /treasure
+              filters:
+                - RewritePath=/(?<segment>.*), /api/$\{segment}
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@playerRateLimiter}"
+                    key-resolver: "#{@playerKeyResolver}"
             # /weather/** -> /api/weather/** op de weather-service (weerbonus van nu). Token verplicht.
             - id: weather-service
               uri: http://${WEATHER_SERVICE_BASEURL:localhost:8086}

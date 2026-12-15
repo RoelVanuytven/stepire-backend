@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import be.stepire.authservice.AbstractIT;
 import be.stepire.authservice.dto.MunicipalityEmpire;
 import be.stepire.authservice.dto.PlayerTotals;
+import be.stepire.authservice.dto.ShieldStatus;
 import be.stepire.authservice.model.Player;
 import be.stepire.authservice.repository.PlayerRepository;
 import java.time.Instant;
@@ -108,13 +109,20 @@ class PlayerControllerIT extends AbstractIT {
   @Test
   void testGetMeShowsEmpireAndPointsFromScoreService() throws Exception {
     when(gameDataClient.totalsOf(PLAYER_ID))
-        .thenReturn(new PlayerTotals(12400, 3210, List.of(new MunicipalityEmpire("balen", 12400))));
+        .thenReturn(
+            new PlayerTotals(
+                12400,
+                3210,
+                List.of(new MunicipalityEmpire("balen", 12400)),
+                new ShieldStatus(false, 4, 3)));
 
     mockMvc
         .perform(get("/api/players/me").header(PlayerController.PLAYER_ID_HEADER, PLAYER_ID))
         .andExpect(jsonPath("$.empireMeters").value(12400))
         .andExpect(jsonPath("$.points").value(3210))
-        .andExpect(jsonPath("$.empireByMunicipality[0].municipalityId").value("balen"));
+        .andExpect(jsonPath("$.empireByMunicipality[0].municipalityId").value("balen"))
+        .andExpect(jsonPath("$.shield.activeStreakDays").value(4))
+        .andExpect(jsonPath("$.shield.daysToShield").value(3));
   }
 
   @Test

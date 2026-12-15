@@ -4,8 +4,12 @@ import be.stepire.scoreservice.dto.RankingArea;
 import be.stepire.scoreservice.dto.RankingsChangedEvent;
 import be.stepire.scoreservice.dto.StreetArea;
 import be.stepire.scoreservice.model.StreetScore;
+import be.stepire.scoreservice.repository.GameEventRepository;
+import be.stepire.scoreservice.repository.PlayerDayRepository;
+import be.stepire.scoreservice.repository.PlayerShieldRepository;
 import be.stepire.scoreservice.repository.ScoredWalkRepository;
 import be.stepire.scoreservice.repository.StreetScoreRepository;
+import be.stepire.scoreservice.repository.TreasureRepository;
 import java.time.Clock;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -26,6 +30,10 @@ public class PlayerScoreService {
 
   private final StreetScoreRepository scoreRepository;
   private final ScoredWalkRepository scoredWalkRepository;
+  private final PlayerDayRepository dayRepository;
+  private final PlayerShieldRepository shieldRepository;
+  private final GameEventRepository eventRepository;
+  private final TreasureRepository treasureRepository;
   private final OwnershipService ownershipService;
   private final Clock clock;
   private final ApplicationEventPublisher events;
@@ -40,6 +48,10 @@ public class PlayerScoreService {
     List<StreetScore> scores = scoreRepository.findByPlayerId(playerId);
     scoreRepository.deleteByPlayerId(playerId);
     scoredWalkRepository.deleteByPlayerId(playerId);
+    dayRepository.deleteByPlayerId(playerId);
+    shieldRepository.deleteById(playerId);
+    eventRepository.deleteByPlayerId(playerId);
+    treasureRepository.deleteByPlayerId(playerId);
     scoreRepository.flush();
     Set<RankingArea> changedAreas = new LinkedHashSet<>();
     for (StreetScore score : scores) {

@@ -63,6 +63,10 @@ public class StreetScore {
   @Column(name = "length_meters", nullable = false)
   private int lengthMeters;
 
+  /** Naam van de straat (voor meldingen); null bij rijen van vóór 0.8.0. */
+  @Column(name = "street_name", length = 200)
+  private String streetName;
+
   /** Totaal aantal punten van deze speler in deze straat. */
   @Column(nullable = false)
   private int points;

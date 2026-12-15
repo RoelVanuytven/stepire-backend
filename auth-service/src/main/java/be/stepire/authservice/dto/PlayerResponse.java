@@ -13,6 +13,7 @@ import lombok.Builder;
  * @param empireMeters lengte van alle straten in de kleur van de speler (vanaf fase 4)
  * @param points totaal aantal punten (vanaf fase 4)
  * @param empireByMunicipality rijk per gemeente, grootste eerst (sinds 0.7.0)
+ * @param shield schild en actieve dagen (sinds 0.8.0; null als de score-service niet antwoordt)
  */
 @Builder
 public record PlayerResponse(
@@ -22,4 +23,5 @@ public record PlayerResponse(
     String color,
     int empireMeters,
     int points,
-    List<MunicipalityEmpire> empireByMunicipality) {}
+    List<MunicipalityEmpire> empireByMunicipality,
+    ShieldStatus shield) {}

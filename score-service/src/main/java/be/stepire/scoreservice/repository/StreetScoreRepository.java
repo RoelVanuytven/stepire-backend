@@ -53,6 +53,14 @@ public interface StreetScoreRepository extends JpaRepository<StreetScore, Long> 
   void deleteByPlayerId(String playerId);
 
   /**
+   * Alle spelers met punten (voor de nachtelijke taak).
+   *
+   * @return hun id's
+   */
+  @Query("select distinct s.playerId from StreetScore s where s.points > 0")
+  List<String> findPlayerIdsWithPoints();
+
+  /**
    * Punten per speler in één straat.
    *
    * @param streetId de straat

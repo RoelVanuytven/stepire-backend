@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.7.0
+  version: 0.8.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -20,6 +20,7 @@ tags:
   - name: rankings
   - name: weather
   - name: groups
+  - name: game
 security:
   - bearerAuth: []
 paths:
@@ -338,6 +339,73 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+  /notifications:
+    get:
+      tags: [game]
+      summary: Jouw meldingen (nieuwste eerst)
+      description: >
+        Hoogstens 50, de nieuwste eerst, met het aantal ongelezen. Soorten: STREET_LOST (iemand
+        veroverde jouw straat), STREETS_DECAYED (1%-regel: een dag niet actief), SHIELD_EARNED,
+        SHIELD_USED en TREASURE_FOUND. `text` is klaar om te tonen.
+      responses:
+        "200":
+          description: Meldingen
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationListResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /notifications/read:
+    post:
+      tags: [game]
+      summary: Alle meldingen als gelezen markeren
+      responses:
+        "204": { description: Gelezen }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /treasure:
+    get:
+      tags: [game]
+      summary: Jouw schatkist van vandaag
+      description: >
+        Elke dag één schatkist per speler, in een straat waar je nog nooit punten haalde, binnen
+        ±1 km van de plaats die je meegeeft (de eerste vraag van de dag bepaalt de straat). Wandel
+        je die dag door die straat, dan krijg je er +50 punten bij (`treasurePoints` in de
+        puntenopbouw). Verloopt om middernacht. 204 als er in de buurt geen nieuwe straat ligt.
+      parameters:
+        - { name: lat, in: query, required: true, schema: { type: number, format: double, minimum: -90, maximum: 90 } }
+        - { name: lon, in: query, required: true, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
+      responses:
+        "200":
+          description: Schatkist van vandaag
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TreasureResponse" }
+        "204": { description: Geen nieuwe straat in de buurt }
+        "400":
+          description: lat of lon ontbreekt of ligt buiten het bereik (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503":
+          description: De kaart is even niet bereikbaar (MAP_UNAVAILABLE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /groups:
     get:
       tags: [groups]
@@ -594,6 +662,18 @@ components:
             properties:
               municipalityId: { type: string, example: balen }
               empireMeters: { type: integer, format: int64, example: 5200 }
+        shield:
+          type: object
+          nullable: true
+          description: >-
+            Schild en actieve dagen (sinds 0.8.0). Een actieve dag = minstens 500 m in de straten
+            van het spel. Na 7 actieve dagen op rij krijg je een schild; het beschermt je één
+            inactieve dag tegen de 1%-regel (elke nacht 1% minder punten per straat).
+          required: [active, activeStreakDays, daysToShield]
+          properties:
+            active: { type: boolean, description: Je hebt nu een schild }
+            activeStreakDays: { type: integer, description: Actieve dagen op rij tot gisteren, example: 4 }
+            daysToShield: { type: integer, description: "Nog zoveel actieve dagen tot een schild (0 = je hebt er een)", example: 3 }
     PlayerUpdateRequest:
       type: object
       properties:
@@ -738,6 +818,7 @@ components:
             fullStreetPoints: { type: integer, description: "Extra voor volledig gewandelde straten (+25%)", example: 40 }
             discoveryPoints: { type: integer, description: "Extra voor straten die je voor het eerst wandelt (x2)", example: 160 }
             weatherPoints: { type: integer, description: "Extra van de weerbonus (x1,5)", example: 0 }
+            treasurePoints: { type: integer, nullable: true, description: "Schatkist gevonden (+50, sinds 0.8.0)", example: 0 }
         track:
           type: array
           nullable: true
@@ -775,6 +856,42 @@ components:
           type: string
           description: Welke bronnen antwoordden
           example: LibreWXR + MET Norway
+    NotificationListResponse:
+      type: object
+      required: [unreadCount, items]
+      properties:
+        unreadCount: { type: integer, example: 2 }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/NotificationResponse" }
+    NotificationResponse:
+      type: object
+      required: [notificationId, type, text, createdAt, read]
+      properties:
+        notificationId: { type: integer, format: int64 }
+        type: { type: string, enum: [STREET_LOST, STREETS_DECAYED, SHIELD_EARNED, SHIELD_USED, TREASURE_FOUND] }
+        text: { type: string, example: "Fien heeft de Middenstraat veroverd. Pak ze terug!" }
+        streetId: { type: string, nullable: true, example: balen-wezel-middenstraat }
+        streetName: { type: string, nullable: true, example: Middenstraat }
+        otherPlayerName: { type: string, nullable: true, example: Fien }
+        points: { type: integer, nullable: true, description: Punten erbij of eraf, example: 50 }
+        createdAt: { type: string, format: date-time }
+        read: { type: boolean }
+    TreasureResponse:
+      type: object
+      required: [streetId, streetName, position, expiresAt, found, points]
+      properties:
+        streetId: { type: string, example: balen-wezel-kapelstraat }
+        streetName: { type: string, example: Kapelstraat }
+        position:
+          type: array
+          description: "[lon, lat] van de kist (midden van de straat)"
+          items: { type: number, format: double }
+          minItems: 2
+          maxItems: 2
+        expiresAt: { type: string, format: date-time, description: Middernacht (Europe/Brussels) }
+        found: { type: boolean }
+        points: { type: integer, example: 50 }
     GroupRequest:
       type: object
       required: [name]

@@ -98,7 +98,8 @@ public class WalkMapper {
             breakdown.basePoints(),
             breakdown.fullStreetPoints(),
             breakdown.discoveryPoints(),
-            breakdown.weatherPoints());
+            breakdown.weatherPoints(),
+            breakdown.treasurePoints());
   }
 
   private PointsBreakdownResponse toBreakdownResponse(PointsBreakdownValue value) {
@@ -108,7 +109,8 @@ public class WalkMapper {
             value.basePoints(),
             value.fullStreetPoints(),
             value.discoveryPoints(),
-            value.weatherPoints());
+            value.weatherPoints(),
+            value.treasurePoints());
   }
 
   private List<List<Double>> trackOf(Walk walk) {

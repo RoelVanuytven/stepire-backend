@@ -8,6 +8,7 @@ import java.util.List;
  * @param empireMeters lengte van alle straten die van de speler zijn
  * @param points al zijn punten samen
  * @param municipalities zijn rijk per gemeente, grootste eerst
+ * @param shield schild en actieve dagen
  */
 public record PlayerTotalsResponse(
-    long empireMeters, long points, List<MunicipalityTotal> municipalities) {}
+    long empireMeters, long points, List<MunicipalityTotal> municipalities, ShieldStatus shield) {}
