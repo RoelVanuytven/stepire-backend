@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [api-gateway, auth-service, map-service, walk-service, score-service]
+        service: [api-gateway, auth-service, map-service, walk-service, score-service, weather-service]
     env:
       DOCKER_USER: ${{ secrets.DOCKER_USER }}
     steps:

@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: weather-service
+  # Cache van de weerbronnen. Valt Redis uit, dan vragen we alles rechtstreeks (trager, werkt wel).
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+
+server:
+  port: 8086
+
+stepire:
+  weather:
+    # MET Norway eist een herkenbare naam met contact (https://api.met.no/doc/TermsOfService).
+    user-agent: "Stepire/0.5 (+https://github.com/RoelVanuytven/stepire-backend)"
+    timeout: PT6S
+    # Spelregels van de weerbonus. De score-service rekent met dezelfde vermenigvuldiger.
+    multiplier: 1.5
+    frost-below-celsius: 0
+    max-frames-per-walk: 6
+    # Regen: radar van LibreWXR (beelden om de 10 minuten, 2 uur terug).
+    libre-wxr-url: https://api.librewxr.net
+    libre-wxr-zoom: 8
+    libre-wxr-color-scheme: 2
+    # Reserve voor regen: Europese radar van EUMETNET OPERA (bestanden van de laatste 24 uur).
+    opera-url: https://s3.r1.cloud.eumetsat.int/openradar-24h
+    opera-rain-from-dbz: 10
+    # Temperatuur: MET Norway; reserve OpenWeatherMap (enkel met een sleutel op de server).
+    met-norway-url: https://api.met.no/weatherapi/locationforecast/2.0/compact
+    open-weather-map-url: https://api.openweathermap.org/data/2.5/weather
+    open-weather-map-api-key: ${OPENWEATHERMAP_API_KEY:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
