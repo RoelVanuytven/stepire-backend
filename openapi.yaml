@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.15.0
+  version: 0.16.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -294,6 +294,8 @@ paths:
         `minPoints` (minstens zoveel punten) probeert enkele lengtes en geeft de kortste lussen die
         het doel halen, of als geen enkele lus het haalt de lussen met de meeste punten.
         `km` en `minPoints` samen = 400. Lege lijst als er geen straten in de buurt liggen.
+        Sinds 0.16.0 heeft elke lus ook `instructions` (START, afslagen, FINISH), zodat de app de
+        route kan voorlezen.
       parameters:
         - { name: lat, in: query, required: true, schema: { type: number, format: double, minimum: -90, maximum: 90 } }
         - { name: lon, in: query, required: true, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
@@ -1443,7 +1445,7 @@ components:
         isMine: { type: boolean, description: Je bent lid }
     LoopResponse:
       type: object
-      required: [loopId, lengthMeters, expectedPoints, newStreets, conquerableStreets, streetNames, line]
+      required: [loopId, lengthMeters, expectedPoints, newStreets, conquerableStreets, streetNames, line, instructions]
       properties:
         loopId: { type: integer, description: 1 = beste, example: 1 }
         lengthMeters: { type: integer, example: 4120 }
@@ -1455,6 +1457,29 @@ components:
           type: array
           description: "De lus als [lon, lat]-punten; eerste = laatste punt"
           items: { type: array, items: { type: number, format: double }, minItems: 2, maxItems: 2 }
+        instructions:
+          type: array
+          description: >
+            Sinds 0.16.0. Eerst START, laatst FINISH, daartussen een instructie bij elke nieuwe straat en
+            bij elk kruispunt waar je niet rechtdoor gaat (hoek over ±20 m voor en na het punt; twee
+            afslagen binnen 15 m worden één).
+          items: { $ref: "#/components/schemas/LoopInstruction" }
+    LoopInstruction:
+      type: object
+      required: [atMeters, turn, streetName, point]
+      properties:
+        atMeters: { type: integer, description: Na hoeveel meter van de lus (0 = start), example: 340 }
+        turn:
+          type: string
+          enum: [START, STRAIGHT, SLIGHT_LEFT, SLIGHT_RIGHT, LEFT, RIGHT, U_TURN, FINISH]
+          description: "Rechtdoor < 25°, flauw 25–60°, afslaan 60–150°, omkeren ≥ 150°; rechts = met de klok mee"
+        streetName: { type: string, description: De straat waar je daarna in loopt (leeg bij FINISH), example: Kapelstraat }
+        point:
+          type: array
+          description: "[lon, lat]"
+          items: { type: number, format: double }
+          minItems: 2
+          maxItems: 2
     BadgeResponse:
       type: object
       required: [badgeId, name, description, earned, progress, target]

@@ -22,7 +22,8 @@ import org.springframework.stereotype.Component;
  * Elk stuk is de kortste weg door het stratennet; wegen die al gebruikt zijn, wegen 5x zwaarder,
  * zodat de lus liefst niet dezelfde weg terugkeert. De lussen krijgen een verwachte score met de
  * gewone spelregels (1 punt per 10 m, +25% bij 90% van een straat, x2 voor een nieuwe straat); de
- * beste 3 blijven over.
+ * beste 3 blijven over. Elke lus krijgt ook de afslagen voor de gesproken route ({@link
+ * TurnInstructions}).
  */
 @Component
 public class LoopPlanner {
@@ -128,7 +129,13 @@ public class LoopPlanner {
       }
     }
     return new PlannedLoop(
-        (int) Math.round(length), points, fresh, conquerable, List.copyOf(names), line);
+        (int) Math.round(length),
+        points,
+        fresh,
+        conquerable,
+        List.copyOf(names),
+        line,
+        TurnInstructions.of(graph, route, values));
   }
 
   /**

@@ -12,6 +12,7 @@ import java.util.List;
  * @param conquerableStreets straten die nog niet van jou zijn
  * @param streetNames de straten van de lus, in volgorde (hoogstens 8)
  * @param line de lus als {@code [lon, lat]}-punten, begin = einde
+ * @param instructions START, de afslagen en FINISH, voor de gesproken route (sinds 0.16.0)
  */
 public record LoopResponse(
     int loopId,
@@ -20,4 +21,5 @@ public record LoopResponse(
     int newStreets,
     int conquerableStreets,
     List<String> streetNames,
-    List<List<Double>> line) {}
+    List<List<Double>> line,
+    List<LoopInstruction> instructions) {}

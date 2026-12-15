@@ -232,6 +232,11 @@ geen externe routedienst):
    (10 m = 2,5 punten) tot "op zijn slechtst" (10 m = 1 punt, +30% marge), binnen 0,5–15 km. De
    kortste lussen die het doel halen gaan terug; haalt geen enkele het, dan die met de meeste
    punten.
+5. Sinds contract 0.16.0 krijgt elke lus `instructions` (`TurnInstructions`): START, een afslag bij
+   elke nieuwe straat en bij elk kruispunt waar je niet rechtdoor gaat, en FINISH, telkens met
+   `atMeters` en het punt. De hoek wordt gemeten over ±20 m voor en na het punt (kleine knikjes in
+   de kaart tellen niet); twee afslagen binnen 15 m worden één. De app leest ze voor tijdens het
+   wandelen, zodat je gsm in je zak kan blijven.
 
 ### Could-items
 

@@ -8,6 +8,7 @@ import be.stepire.mapservice.dto.GeoPoint;
 import be.stepire.mapservice.dto.PlannedLoop;
 import be.stepire.mapservice.dto.StreetLines;
 import be.stepire.mapservice.dto.StreetValue;
+import be.stepire.mapservice.dto.TurnType;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -66,6 +67,10 @@ class LoopPlannerUnitTest {
       assertEquals(loop.line().getFirst(), loop.line().getLast());
       assertTrue(loop.lengthMeters() >= 1000 && loop.lengthMeters() <= 3400, "lengte");
       assertTrue(loop.expectedPoints() > 0);
+      assertEquals(TurnType.START, loop.instructions().getFirst().turn());
+      assertEquals(TurnType.FINISH, loop.instructions().getLast().turn());
+      assertEquals(loop.lengthMeters(), loop.instructions().getLast().atMeters(), 1);
+      assertTrue(loop.instructions().size() >= 4, "minstens drie afslagen in een driehoek");
     }
     assertTrue(loops.getFirst().expectedPoints() >= loops.getLast().expectedPoints());
   }

@@ -122,7 +122,8 @@ public class LoopService {
               loop.newStreets(),
               loop.conquerableStreets(),
               loop.streetNames(),
-              loop.line().stream().map(p -> List.of(p.lon(), p.lat())).toList()));
+              loop.line().stream().map(p -> List.of(p.lon(), p.lat())).toList(),
+              loop.instructions()));
     }
     return responses;
   }

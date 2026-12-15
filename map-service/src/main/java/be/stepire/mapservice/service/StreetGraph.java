@@ -86,6 +86,16 @@ public final class StreetGraph {
   }
 
   /**
+   * Aantal bogen aan een knoop: 2 = gewoon een punt in een straat, 3 of meer = een kruispunt.
+   *
+   * @param node nummer
+   * @return aantal bogen
+   */
+  public int degree(int node) {
+    return edges.get(node).size();
+  }
+
+  /**
    * De knoop die het dichtst bij een punt ligt.
    *
    * @param point het punt
