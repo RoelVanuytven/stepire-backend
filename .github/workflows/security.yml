@@ -35,9 +35,21 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      # Bekende kwetsbaarheden in de Maven-bibliotheken. Faalt enkel bij een
-      # CRITICAL-lek waarvoor al een oplossing bestaat; Dependabot houdt de versies bij.
+      # Trivy leest de pom-bestanden; de bibliotheken komen uit de lokale Maven-cache (zonder die
+      # cache vraagt Trivy elke pom op bij Maven Central en krijgt het snel 429).
+      - name: Set up JDK 21 (Maven cache)
+        uses: actions/setup-java@v6
+        with:
+          java-version-file: .java-version
+          distribution: temurin
+          cache: maven
+
+      - name: Resolve all Maven dependencies
+        run: mvn -B -q dependency:resolve dependency:resolve-plugins > /dev/null
+
+      # Bekende kwetsbaarheden in de Maven-bibliotheken. Faalt enkel bij een CRITICAL-lek waarvoor
+      # al een oplossing bestaat; Dependabot houdt de versies bij.
       - name: Trivy (filesystem)
         run: >
-          docker run --rm -v "$PWD:/src:ro" aquasec/trivy:latest fs
-          --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 /src
+          docker run --rm -v "$PWD:/src:ro" -v "$HOME/.m2:/root/.m2:ro" aquasec/trivy:latest fs
+          --scanners vuln --offline-scan --severity CRITICAL --ignore-unfixed --exit-code 1 /src
