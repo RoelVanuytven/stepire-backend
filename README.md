@@ -43,11 +43,11 @@ toont het in dashboards. Op de server draait alles in k3s (zie *Online* hieronde
 | Service | Poort | Databank | Taak | Status |
 |---------|-------|----------|------|--------|
 | api-gateway | 8083 | – | Enige ingang, controleert tokens, routes naar de services | draait |
-| auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth), eigen profiel | draait |
+| auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth), eigen profiel, spelersnaam melden | draait |
 | map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel; lusplanner; gemeente downloaden (offline) | draait |
 | walk-service | 8084 | MongoDB | Wandelingen en GPS-sporen; eigen wandelingen beheren | draait |
-| score-service | 8085 | MySQL + Redis | Punten met puntenopbouw, eigenaar per straat, rankings (Redis), meldingen, 1%-regel en schild, schatkist | draait |
-| weather-service | 8086 | Redis (cache) | Weerbonus: regen (LibreWXR, reserve OPERA), vrieskou (MET Norway, reserve OpenWeatherMap) | draait |
+| score-service | 8085 | MySQL + Redis | Punten met puntenopbouw, eigenaar per straat, rankings (Redis), meldingen, 1%-regel en schild, schatkist, badges, gouden straten | draait |
+| weather-service | 8086 | Redis (cache) | Weerbonus: regen (LibreWXR, reserve OPERA), vrieskou (MET Norway, reserve OpenWeatherMap); radarbeeld voor de kaart | draait |
 | group-service | 8087 | MySQL | Groepen (CRUD, zoeken, aansluiten, verlaten), groepswandelingen met code en aanwezigheid, verenigingsranking | draait |
 
 Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
@@ -62,6 +62,7 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | GET | `/players/me` | ja | Eigen profiel |
 | PUT | `/players/me` | ja | Spelersnaam of kleur aanpassen |
 | DELETE | `/players/me` | ja | Eigen account verwijderen |
+| POST | `/players/report` | ja | Een ongepaste spelersnaam melden |
 | GET | `/map/municipalities` | ja | Ingeladen gemeenten met hun deelgemeenten en middelpunt |
 | GET | `/map/streets?bbox=minLon,minLat,maxLon,maxLat` | ja | Straten in een gebied (hoogstens ±7 x 7 km), met naam en kleur van de eigenaar |
 | GET | `/map/municipalities/{municipalityId}/streets` | ja | Alle straten van één gemeente (Download mijn gemeente, offline) |
@@ -71,10 +72,12 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | GET | `/walks/{walkId}` | ja | Eén eigen wandeling met spoor |
 | PUT | `/walks/{walkId}` | ja | Naam en notitie aanpassen |
 | DELETE | `/walks/{walkId}` | ja | Wandeling verwijderen (punten blijven) |
-| GET | `/rankings/{level}/{areaId}?type=empire\|points&q=` | ja | Ranking van een straat, deelgemeente of gemeente (top 100), met titels |
+| GET | `/rankings/{level}/{areaId}?type=empire\|points&q=` | ja | Ranking van een straat, deelgemeente, gemeente, provincie of land (top 100), met titels |
 | GET | `/weather/bonus?lat=&lon=` | ja | Weerbonus van nu (regen of vrieskou: x1,5) |
+| GET | `/weather/radar` | ja | Het nieuwste radarbeeld (LibreWXR) als kaarttegels |
 | GET | `/notifications` | ja | Jouw meldingen (straat verloren, schild, schatkist …), nieuwste eerst |
 | POST | `/notifications/read` | ja | Alle meldingen als gelezen markeren |
+| GET | `/badges` | ja | Jouw 9 badges, behaald of niet, met je vordering |
 | GET | `/treasure?lat=&lon=` | ja | Jouw schatkist van vandaag (1 per dag, +50) |
 | GET | `/groups?q=&mine=` | ja | Groepen zoeken op naam, of enkel de eigen groepen |
 | POST | `/groups` | ja | Groep aanmaken (jij wordt eigenaar en lid) |
@@ -90,7 +93,7 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | POST | `/group-walks/{groupWalkId}/ping` | ja | Je plaats tijdens een groepswandeling (om de minuut) |
 | POST | `/group-walks/{groupWalkId}/end` | ja | Groepswandeling afsluiten (enkel wie ze startte) |
 
-Samen **33 endpoints via de gateway: 16 GET, 10 POST, 3 PUT, 4 DELETE** (opdracht: minstens 3 GET
+Samen **36 endpoints via de gateway: 18 GET, 11 POST, 3 PUT, 4 DELETE** (opdracht: minstens 3 GET
 en 2 POST). Alle paden kunnen 429 geven (rate limiting).
 
 ### Hoe inloggen werkt
@@ -154,9 +157,10 @@ Radardata © LibreWXR (CC-BY-4.0) en EUMETNET OPERA; weerdata © MET Norway (CC-
 
 ### Hoe rankings werken
 
-1. Er zijn rankings per **straat**, **deelgemeente** en **gemeente**, elk op **rijk** (meter
+1. Er zijn rankings per **straat**, **deelgemeente**, **gemeente**, **provincie** en **land**, elk op **rijk** (meter
    straat in jouw kleur) en op **punten**. De nummer 1 op rijk krijgt de titel: *Eigenaar*
-   (straat), *Baron* (deelgemeente), *Burgemeester* (gemeente).
+   (straat), *Baron* (deelgemeente), *Burgemeester* (gemeente), *Gouverneur* (provincie),
+   *Koning* (land).
 2. MySQL blijft de bron. Na elke wandeling (en na een verwijderd account) rekent de score-service
    de totalen van de geraakte gebieden opnieuw uit en zet ze als **sorted set** in Redis
    (`ranking:district:balen-olmen:empire`). Dat gebeurt pas nadat de punten bewaard zijn.
@@ -219,6 +223,18 @@ Radardata © LibreWXR (CC-BY-4.0) en EUMETNET OPERA; weerdata © MET Norway (CC-
    weg terugkeert.
 3. Elke lus krijgt een verwachte score met de gewone spelregels (nieuwe straten x2; daarvoor
    vraagt de map-service aan de score-service welke straten je al kent). De beste 3 gaan terug.
+
+### Could-items
+
+- **Badges** (score-service, tabel `player_stats`): 9 badges (Ontdekker, Veroveraar, Straatkenner,
+  Trouw, Regenridder, IJsbeer, Ploegspeler, Schatzoeker, Goudzoeker) met je vordering.
+- **Gouden straat**: elke dag is ongeveer 1 op 150 straten goud en telt x3. Welke straten, volgt
+  uit een vaste rekensom op `streetId` en de datum, in de map- én de score-service, zodat beide
+  hetzelfde zien zonder iets uit te wisselen (instelling `golden-every`).
+- **Provincie en land**: rankings op niveau `province` (titel Gouverneur) en `country/be`
+  (Koning).
+- **Radar** (`GET /weather/radar`): het nieuwste beeld van LibreWXR als tegeladres voor de kaart.
+- **Meldknop** (`POST /players/report`, tabel `player_report`): een ongepaste spelersnaam melden.
 
 ### Offline
 
