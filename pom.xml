@@ -23,6 +23,7 @@
 		<module>walk-service</module>
 		<module>score-service</module>
 		<module>weather-service</module>
+		<module>group-service</module>
 	</modules>
 
 	<properties>

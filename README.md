@@ -25,7 +25,7 @@ api-gateway :8083   (enige ingang: controleert het token; later ook rate limitin
     |                        `--> score-service :8085 --> MySQL (punten, eigenaars)
     |-- /rankings/**  --> score-service          --> + Redis (rankings als sorted sets)
     |-- /weather/**   --> weather-service :8086 --> Redis (cache) <-- LibreWXR, MET Norway (+ reserves)
-    `-- /groups/**    --> group-service          --> MySQL  (groepen)                 [plakje 5]
+    `-- /groups/**    --> group-service   :8087 --> MySQL  (groepen, leden)
 ```
 
 ## Services
@@ -38,7 +38,7 @@ api-gateway :8083   (enige ingang: controleert het token; later ook rate limitin
 | walk-service | 8084 | MongoDB | Wandelingen en GPS-sporen; eigen wandelingen beheren | draait |
 | score-service | 8085 | MySQL + Redis | Punten, eigenaar per straat, rankings (Redis) | draait |
 | weather-service | 8086 | Redis (cache) | Weerbonus: regen (LibreWXR, reserve OPERA), vrieskou (MET Norway, reserve OpenWeatherMap) | draait |
-| group-service | 8087 | MySQL | Groepen | gepland |
+| group-service | 8087 | MySQL | Groepen: aanmaken, aanpassen, verwijderen, zoeken, aansluiten, verlaten | draait |
 
 Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 
@@ -61,6 +61,13 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | DELETE | `/walks/{walkId}` | ja | Wandeling verwijderen (punten blijven) |
 | GET | `/rankings/{level}/{areaId}?type=empire\|points&q=` | ja | Ranking van een straat, deelgemeente of gemeente (top 100), met titels |
 | GET | `/weather/bonus?lat=&lon=` | ja | Weerbonus van nu (regen of vrieskou: x1,5) |
+| GET | `/groups?q=&mine=` | ja | Groepen zoeken op naam, of enkel de eigen groepen |
+| POST | `/groups` | ja | Groep aanmaken (jij wordt eigenaar en lid) |
+| GET | `/groups/{groupId}` | ja | Eén groep met haar leden |
+| PUT | `/groups/{groupId}` | ja | Groep aanpassen (enkel de eigenaar) |
+| DELETE | `/groups/{groupId}` | ja | Groep verwijderen (enkel de eigenaar) |
+| POST | `/groups/{groupId}/join` | ja | Aansluiten bij een groep |
+| DELETE | `/groups/{groupId}/members/me` | ja | Een groep verlaten (niet voor de eigenaar) |
 
 ### Hoe inloggen werkt
 

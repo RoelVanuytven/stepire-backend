@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: group-service
+  # Eigen databank (stepire_group); mag in dezelfde MySQL-server staan als die van de andere services.
+  datasource:
+    url: jdbc:mysql://${MYSQL_DB_HOST:localhost}:${MYSQL_DB_PORT:3306}/${MYSQL_DB_NAME:stepire_group}?createDatabaseIfNotExist=true
+    username: ${MYSQL_DB_USERNAME:root}
+    password: ${MYSQL_DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+server:
+  port: 8087
+
+stepire:
+  group:
+    # Namen en kleuren van de spelers vragen we aan de auth-service (intern).
+    auth-service-url: http://${AUTH_SERVICE_BASEURL:localhost:8081}
+    timeout: PT3S
+    max-results: 100
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

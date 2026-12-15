@@ -67,6 +67,13 @@ spring:
                 - Path=/weather/**
               filters:
                 - RewritePath=/weather/(?<segment>.*), /api/weather/$\{segment}
+            # /groups en /groups/** -> /api/groups/** op de group-service. Token verplicht.
+            - id: group-service
+              uri: http://${GROUP_SERVICE_BASEURL:localhost:8087}
+              predicates:
+                - Path=/groups/**, /groups
+              filters:
+                - RewritePath=/groups(?<segment>/?.*), /api/groups$\{segment}
             # /api/internal/** heeft bewust GEEN route: die endpoints zijn enkel voor de services
             # onderling en mogen van buitenaf nooit bereikbaar zijn.
 

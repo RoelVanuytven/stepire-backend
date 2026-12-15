@@ -1,0 +1,30 @@
+# Woorden die niet in een groepsnaam mogen staan (zelfde lijst als de spelersnamen in de auth-service).
+# Regels met # worden overgeslagen. Aanvullen mag altijd.
+kut
+lul
+klootzak
+klote
+hoer
+slet
+eikel
+kanker
+tering
+tyfus
+mongool
+neuk
+flikker
+nazi
+hitler
+fuck
+shit
+bitch
+asshole
+cunt
+dick
+nigger
+nigga
+whore
+slut
+penis
+vagina
+porn
