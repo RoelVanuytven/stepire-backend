@@ -1,4 +1,4 @@
-.PHONY: setup build test verify lint format up down
+.PHONY: setup build test verify lint format up down e2e
 
 setup: ## Eerste keer: .env aanmaken en alles bouwen
 	./scripts/setup.sh
@@ -20,6 +20,9 @@ format: ## Code automatisch opmaken
 
 up: build ## Alles starten met Docker Compose
 	docker compose up -d --build
+
+e2e: ## End-to-end test tegen de draaiende stack (eerst `make up`)
+	python3 e2e/e2e_test.py http://localhost:8083
 
 down: ## Alles stoppen
 	docker compose down

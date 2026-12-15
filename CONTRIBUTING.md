@@ -7,6 +7,23 @@
 3. Controleer lokaal voor je pusht: `make format`, `make lint`, `make test`.
 4. Open een pull request naar `main`. De CI moet groen zijn voor je merget.
 
+## Branch protection
+
+`main` is een beschermde branch (protected branch) volgens deze afspraak; een regel in de
+GitHub-instellingen is (nog) niet nodig. Er wordt nooit rechtstreeks op `main` gepusht: elke
+wijziging komt via een pull request en wordt pas gemerged als alle checks groen zijn:
+
+| Check | Workflow |
+|-------|----------|
+| Lint, build and test all services (unit + integratie) | `main-flow.yml` |
+| End-to-end (Docker Compose) | `main-flow.yml` |
+| Kubernetes manifests | `main-flow.yml` |
+| Container per service (amd64 + arm64) | `main-flow.yml` |
+| Secrets scan (gitleaks), Dependency scan (Trivy) | `security.yml` |
+
+Een review is niet verplicht (team van twee); wie merget, kijkt de checks na. Met
+squash-merge blijft de geschiedenis op `main` één commit per pull request.
+
 ## Code-afspraken
 
 - Lagen: controller (enkel HTTP) → service (alle logica) → repository (enkel data).
@@ -21,6 +38,8 @@
 - Logica (punten, eigenaar, GPS aan straat koppelen) krijgt unit tests: `*UnitTest`, opbouw
   Arrange / Act / Assert.
 - Elke service krijgt integratietests met Testcontainers: `*IT`.
+- De hele stack samen: end-to-end test in [`e2e/`](e2e/README.md) (`make e2e`).
+- Testdekking: JaCoCo, rapport per service in `target/site/jacoco/index.html` na `make verify`.
 
 ## Nieuwe service toevoegen
 

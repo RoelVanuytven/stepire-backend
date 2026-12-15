@@ -1,0 +1,105 @@
+# Architectuur van stepire-backend
+
+Kort overzicht voor wie (mens of AI-agent) iets wil aanpassen. Details per onderwerp staan in de
+[README](README.md), het contract in [`openapi.yaml`](openapi.yaml) en de serverkant in
+[`deploy/`](deploy/README.md).
+
+## Componenten
+
+```mermaid
+flowchart LR
+  app[Flutter-app] -->|HTTPS + JWT| caddy[Caddy op de VM]
+  caddy -->|NodePort 30083| gw[api-gateway :8083]
+  caddy -->|NodePort 30300| graf[Grafana]
+  gw --> auth[auth-service :8081]
+  gw --> map[map-service :8082]
+  gw --> walk[walk-service :8084]
+  gw --> score[score-service :8085]
+  gw --> weather[weather-service :8086]
+  gw --> group[group-service :8087]
+  gw -. rate limiting .-> redis[(Redis)]
+  auth --> mysql[(MySQL)]
+  map --> mysql
+  score --> mysql
+  group --> mysql
+  walk --> mongo[(MongoDB)]
+  score --> redis
+  weather --> redis
+  map -. eenmalig .-> overpass[Overpass / OpenStreetMap]
+  weather -.-> bronnen[LibreWXR, OPERA, MET Norway, OpenWeatherMap]
+  prom[Prometheus] -. elke 15 s .-> gw & auth & map & walk & score & weather & group
+  graf --> prom
+```
+
+## Wie bezit welke gegevens
+
+Elke service heeft haar eigen databank of collectie en praat nooit rechtstreeks met die van een
+andere service. Koppelen gebeurt met vaste sleutels (`playerId`, `streetId`, `groupId`), nooit
+met databank-id's.
+
+| Service | Opslag | Bezit |
+|---------|--------|-------|
+| auth-service | MySQL `stepire_auth` | spelers (naam, e-mail, BCrypt-hash, kleur) |
+| map-service | MySQL `stepire_map` | gemeenten, deelgemeenten, straten (uit Overpass) |
+| walk-service | MongoDB `stepire_walks` | wandelingen met GPS-punten (2dsphere) |
+| score-service | MySQL `stepire_score` + Redis | punten per straat, eigenaars, dagstand, schild, meldingen, schatkist; rankings in Redis |
+| weather-service | Redis (cache) | niets blijvends; antwoorden van de weerbronnen even bewaard |
+| group-service | MySQL `stepire_group` | groepen, leden, groepswandelingen, aanwezigheid |
+
+## Hoe een verzoek loopt
+
+1. De app stuurt elk verzoek naar de gateway, met `Authorization: Bearer <JWT>` (behalve
+   `/auth/**`).
+2. De gateway controleert het token (HS256, `JWT_SECRET`), telt het verzoek in Redis (rate
+   limiting), gooit een meegestuurde `X-Player-Id` weg en zet de echte, en herschrijft het pad
+   (`/walks/x` → `/api/walks/x`).
+3. De service doet het werk in drie lagen: `controller` (enkel HTTP) → `service` (logica) →
+   `repository` (data). DTO's en mappers zorgen dat entities nooit naar buiten gaan; fouten gaan
+   via `StepireException` naar de `GlobalExceptionHandler` in één vaste vorm.
+
+## Interne aanroepen
+
+Services roepen elkaar aan met `RestClient` op `/api/internal/**`. Die paden hebben geen route op
+de gateway en zijn dus van buiten onbereikbaar. Een service die niet antwoordt, breekt nooit de
+hoofdtaak: een wandeling wordt dan `PENDING` (later opnieuw), een profiel toont 0, een kaart
+komt zonder kleuren.
+
+| Van → naar | Waarvoor |
+|------------|----------|
+| walk → score | punten van een wandeling |
+| walk → weather | weerbonus (regen of vrieskou) |
+| walk → group | groepsbonus van een groepswandeling |
+| score → map | straten in een gebied |
+| score → auth | namen en kleuren voor rankings en meldingen |
+| map → score | eigenaars van straten, gekende straten (lusplanner) |
+| auth → score, walk, group | totalen in het profiel; alles wissen bij account verwijderen |
+| group → auth, score | namen van leden; maandscores voor de verenigingsranking |
+
+## Uitrol
+
+| Waar | Hoe |
+|------|-----|
+| Lokaal | `docker-compose.yml` (images uit de jars, één MySQL met een databank per service) |
+| Server | k3s op een Oracle Cloud Always Free-VM (ARM, 2 OCPU / 12 GB), manifesten in `deploy/k8s/` (kustomize). NodePort voor de gateway en Grafana, ClusterIP voor al de rest |
+| Updates | GitHub Actions bouwt per service een image (amd64 + arm64) naar Docker Hub; `deploy/update.sh` op de server haalt elke 5 minuten nieuwe images en manifesten op |
+
+## Belangrijke keuzes
+
+| Keuze | Waarom |
+|-------|--------|
+| Eigen auth-service met JWT | extra 2.3 van de opdracht; geen externe dienst nodig |
+| Tokencontrole enkel op de gateway | één plek; services vertrouwen `X-Player-Id` |
+| MySQL voor relaties, MongoDB voor GPS-sporen | sporen zijn grote documenten met veel punten |
+| Redis voor rankings, cache en rate limiting | gesorteerde sets en tellers zonder extra databank |
+| Contract eerst (`openapi.yaml`) | app en backend bouwen tegen hetzelfde contract (mock-server) |
+| Gratis hosting (Oracle Always Free + sslip.io) | schoolproject, mag niets kosten |
+
+## Tests
+
+| Soort | Waar | Draait |
+|-------|------|--------|
+| Unit tests (`*UnitTest`) | elke service, logica zonder Spring | `make test` |
+| Integratietests (`*IT`, Testcontainers) | elke service met echte MySQL/MongoDB/Redis | `make verify` (CI) |
+| End-to-end | [`e2e/e2e_test.py`](e2e/README.md), hele stack via de gateway | job *End-to-end* in de CI |
+| Rooktest online | [`deploy/smoke-test.py`](deploy/smoke-test.py) op de server | met de hand |
+| Testdekking | JaCoCo, `target/site/jacoco/` per service | `make verify` |

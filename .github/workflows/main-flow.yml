@@ -76,6 +76,53 @@ jobs:
       - name: Check the server scripts (bash -n)
         run: for f in deploy/*.sh deploy/k8s/*.sh; do if [ -f "$f" ]; then bash -n "$f"; fi; done
 
+  # End-to-end: de hele stack uit docker-compose.yml (7 services, MySQL, MongoDB, Redis) met de
+  # jars van build-test, en dan e2e/e2e_test.py via de gateway. Zonder Overpass (geen straten).
+  e2e:
+    name: End-to-end (Docker Compose)
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Get the jars
+        uses: actions/download-artifact@v8
+        with:
+          name: jars
+
+      - name: Start the whole stack (random secrets, no Overpass)
+        run: |
+          {
+            echo "MYSQL_ROOT_PASSWORD=$(openssl rand -hex 16)"
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "MAP_LOAD_ON_STARTUP=false"
+            echo "DOCKER_USER=stepire-e2e"
+          } > .env
+          docker compose up -d --build
+
+      - name: Wait until every service is healthy
+        run: |
+          for port in 8082 8084 8085 8086 8087; do
+            for i in $(seq 1 90); do
+              curl -fs "http://localhost:$port/actuator/health" > /dev/null && break
+              sleep 2
+            done
+            curl -fs "http://localhost:$port/actuator/health" || { echo "poort $port antwoordt niet"; exit 1; }
+            echo " <- $port"
+          done
+
+      - name: End-to-end test through the gateway
+        run: python3 e2e/e2e_test.py http://localhost:8083
+
+      - name: Logs when it failed
+        if: failure()
+        run: docker compose logs --tail=120
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
   container:
     name: Container ${{ matrix.service }}
     needs: build-test
