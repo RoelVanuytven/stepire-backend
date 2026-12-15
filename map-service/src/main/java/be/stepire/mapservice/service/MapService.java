@@ -1,6 +1,7 @@
 package be.stepire.mapservice.service;
 
 import be.stepire.mapservice.dto.GeoBounds;
+import be.stepire.mapservice.dto.MunicipalityLength;
 import be.stepire.mapservice.dto.MunicipalityResponse;
 import be.stepire.mapservice.dto.OwnerInfo;
 import be.stepire.mapservice.dto.StreetResponse;
@@ -41,11 +42,17 @@ public class MapService {
     Map<String, List<District>> districtsPerMunicipality =
         districtRepository.findAllByOrderByNameAsc().stream()
             .collect(Collectors.groupingBy(District::getMunicipalityId));
+    Map<String, Long> lengths =
+        streetRepository.sumLengthPerMunicipality().stream()
+            .collect(
+                Collectors.toMap(
+                    MunicipalityLength::municipalityId, MunicipalityLength::totalLengthMeters));
     return municipalityRepository.findByLoadedAtIsNotNullOrderByNameAsc().stream()
         .map(municipality ->
             municipalityMapper.toResponse(
                 municipality,
-                districtsPerMunicipality.getOrDefault(municipality.getId(), List.of())))
+                districtsPerMunicipality.getOrDefault(municipality.getId(), List.of()),
+                lengths.getOrDefault(municipality.getId(), 0L)))
         .toList();
   }
 

@@ -1,11 +1,13 @@
 package be.stepire.scoreservice.service;
 
+import be.stepire.scoreservice.dto.MunicipalityTotal;
 import be.stepire.scoreservice.dto.OwnerResponse;
 import be.stepire.scoreservice.dto.PlayerSummary;
 import be.stepire.scoreservice.dto.PlayerTotalsResponse;
 import be.stepire.scoreservice.model.StreetOwner;
 import be.stepire.scoreservice.repository.StreetOwnerRepository;
 import be.stepire.scoreservice.repository.StreetScoreRepository;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -53,8 +55,13 @@ public class OwnerQueryService {
    */
   @Transactional(readOnly = true)
   public PlayerTotalsResponse totals(String playerId) {
+    List<MunicipalityTotal> municipalities =
+        ownerRepository.sumLengthPerMunicipalityByPlayerId(playerId).stream()
+            .sorted(Comparator.comparingLong(MunicipalityTotal::empireMeters).reversed())
+            .toList();
     return new PlayerTotalsResponse(
         ownerRepository.sumLengthByPlayerId(playerId),
-        scoreRepository.sumPointsByPlayerId(playerId));
+        scoreRepository.sumPointsByPlayerId(playerId),
+        municipalities);
   }
 }

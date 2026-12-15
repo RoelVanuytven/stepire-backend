@@ -1,6 +1,7 @@
 package be.stepire.scoreservice.service;
 
 import be.stepire.scoreservice.config.ScoreRules;
+import be.stepire.scoreservice.dto.PointsBreakdown;
 import be.stepire.scoreservice.dto.RankingArea;
 import be.stepire.scoreservice.dto.RankingsChangedEvent;
 import be.stepire.scoreservice.dto.ScoreWalkRequest;
@@ -61,17 +62,18 @@ public class ScoreWriter {
     LocalDate day = request.startedAt().atZone(rules.zone()).toLocalDate();
     List<StreetResultResponse> results = new ArrayList<>();
     Set<RankingArea> changedAreas = new LinkedHashSet<>();
+    PointsBreakdown breakdown = PointsBreakdown.NONE;
     for (StreetWalk walk : streetWalks) {
-      Optional<StreetResultResponse> result = writeStreet(request, day, walk);
-      result.ifPresent(results::add);
-      if (result.isPresent()) {
+      Optional<StreetPoints> points = writeStreet(request, day, walk, results);
+      if (points.isPresent()) {
+        breakdown = breakdown.plus(points.get().breakdown());
         changedAreas.addAll(StreetArea.of(walk.street()).rankingAreas());
       }
     }
     results.sort(Comparator.comparingInt(StreetResultResponse::points).reversed());
     int total = results.stream().mapToInt(StreetResultResponse::points).sum();
     ScoreWalkResponse response =
-        new ScoreWalkResponse((int) Math.round(distanceMeters), total, results);
+        new ScoreWalkResponse((int) Math.round(distanceMeters), total, results, breakdown);
     scoredWalkRepository.save(
         ScoredWalk.builder()
             .walkId(request.walkId())
@@ -85,8 +87,11 @@ public class ScoreWriter {
     return response;
   }
 
-  private Optional<StreetResultResponse> writeStreet(
-      ScoreWalkRequest request, LocalDate day, StreetWalk walk) {
+  private Optional<StreetPoints> writeStreet(
+      ScoreWalkRequest request,
+      LocalDate day,
+      StreetWalk walk,
+      List<StreetResultResponse> results) {
     String streetId = walk.street().streetId();
     int length = walk.street().lengthMeters();
     StreetScore score =
@@ -121,7 +126,10 @@ public class ScoreWriter {
     boolean conquered =
         !ownerBefore.equals(Optional.of(request.playerId()))
             && ownerAfter.equals(Optional.of(request.playerId()));
-    return Optional.of(
-        new StreetResultResponse(streetId, walk.street().name(), points.points(), conquered));
+    int coveragePercent = (int) Math.round(Math.min(1.0, walk.coverage()) * 100);
+    results.add(
+        new StreetResultResponse(
+            streetId, walk.street().name(), points.points(), conquered, coveragePercent));
+    return Optional.of(points);
   }
 }

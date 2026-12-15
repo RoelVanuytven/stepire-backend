@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.6.0
+  version: 0.7.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -582,6 +582,18 @@ components:
         color: { type: string, pattern: "^#[0-9A-Fa-f]{6}$", example: "#C4552D" }
         empireMeters: { type: integer, description: Lengte van alle straten in jouw kleur, example: 12400 }
         points: { type: integer, example: 3210 }
+        empireByMunicipality:
+          type: array
+          description: >-
+            Jouw rijk per gemeente, grootste eerst (sinds 0.7.0). Samen met totalLengthMeters van
+            GET /map/municipalities geeft dat "12,4 km · 8% van Balen". Ook in het antwoord van
+            POST /auth/login, zodat het profiel meteen klopt.
+          items:
+            type: object
+            required: [municipalityId, empireMeters]
+            properties:
+              municipalityId: { type: string, example: balen }
+              empireMeters: { type: integer, format: int64, example: 5200 }
     PlayerUpdateRequest:
       type: object
       properties:
@@ -707,6 +719,25 @@ components:
               conquered:
                 type: boolean
                 description: true = door deze wandeling werd jij de eigenaar
+              coveragePercent:
+                type: integer
+                nullable: true
+                minimum: 0
+                maximum: 100
+                description: Hoeveel procent van de straat deze wandeling bedekte (vanaf 90 = volledig, +25%); null bij wandelingen van vóór 0.7.0
+                example: 95
+        breakdown:
+          type: object
+          nullable: true
+          description: >-
+            Opbouw van de punten (sinds 0.7.0). De vier delen samen zijn `points`. null zolang de
+            status PENDING is, en bij wandelingen van vóór 0.7.0.
+          required: [basePoints, fullStreetPoints, discoveryPoints, weatherPoints]
+          properties:
+            basePoints: { type: integer, description: "1 punt per 10 m", example: 400 }
+            fullStreetPoints: { type: integer, description: "Extra voor volledig gewandelde straten (+25%)", example: 40 }
+            discoveryPoints: { type: integer, description: "Extra voor straten die je voor het eerst wandelt (x2)", example: 160 }
+            weatherPoints: { type: integer, description: "Extra van de weerbonus (x1,5)", example: 0 }
         track:
           type: array
           nullable: true

@@ -17,6 +17,7 @@ import lombok.Builder;
  * @param points totaal aantal punten
  * @param weatherBonus NONE, RAIN of FROST
  * @param streets de straten met punten
+ * @param breakdown opbouw van de punten; null zolang ze niet berekend zijn
  * @param track het spoor als [lon, lat]-punten; null in de lijst
  */
 @Builder
@@ -31,4 +32,5 @@ public record WalkResponse(
     int points,
     String weatherBonus,
     List<WalkStreetResponse> streets,
+    PointsBreakdownResponse breakdown,
     List<List<Double>> track) {}

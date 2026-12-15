@@ -16,15 +16,18 @@ public class MunicipalityMapper {
    *
    * @param municipality de gemeente
    * @param districts haar deelgemeenten
+   * @param totalLengthMeters totale stratenlengte
    * @return de gemeente voor de app
    */
-  public MunicipalityResponse toResponse(Municipality municipality, List<District> districts) {
+  public MunicipalityResponse toResponse(
+      Municipality municipality, List<District> districts, long totalLengthMeters) {
     return new MunicipalityResponse(
         municipality.getId(),
         municipality.getName(),
         List.of(municipality.getCenterLon(), municipality.getCenterLat()),
         districts.stream()
             .map(district -> new DistrictResponse(district.getId(), district.getName()))
-            .toList());
+            .toList(),
+        totalLengthMeters);
   }
 }

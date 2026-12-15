@@ -1,6 +1,7 @@
 package be.stepire.walkservice;
 
 import be.stepire.walkservice.dto.GpsPointRequest;
+import be.stepire.walkservice.dto.PointsBreakdownResponse;
 import be.stepire.walkservice.dto.ScoreWalkResponse;
 import be.stepire.walkservice.dto.WalkRequest;
 import be.stepire.walkservice.dto.WalkStreetResponse;
@@ -38,6 +39,9 @@ public final class TestWalks {
    */
   public static ScoreWalkResponse scored() {
     return new ScoreWalkResponse(
-        480, 96, List.of(new WalkStreetResponse("balen-olmen-kerkstraat", "Kerkstraat", 96, true)));
+        480,
+        96,
+        List.of(new WalkStreetResponse("balen-olmen-kerkstraat", "Kerkstraat", 96, true, 100)),
+        new PointsBreakdownResponse(38, 9, 49, 0));
   }
 }

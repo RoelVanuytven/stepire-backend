@@ -31,6 +31,7 @@ public class AuthService {
   private final PasswordEncoder passwordEncoder;
   private final TokenService tokenService;
   private final Clock clock;
+  private final GameDataClient gameDataClient;
 
   /**
    * Maakt een account aan en logt de speler meteen in.
@@ -90,7 +91,8 @@ public class AuthService {
     if (!passwordEncoder.matches(request.password(), player.getPasswordHash())) {
       throw new InvalidCredentialsException();
     }
-    return playerMapper.toAuthResponse(tokenService.createToken(player), player);
+    return playerMapper.toAuthResponse(
+        tokenService.createToken(player), player, gameDataClient.totalsOf(player.getPlayerId()));
   }
 
   /** E-mailadressen bewaren en vergelijken we altijd in kleine letters, zonder spaties. */

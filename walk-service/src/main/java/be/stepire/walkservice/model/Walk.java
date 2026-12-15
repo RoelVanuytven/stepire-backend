@@ -73,6 +73,9 @@ public class Walk {
   /** De straten waarin de wandeling punten opleverde. */
   private List<WalkStreet> streets;
 
+  /** Opbouw van de punten; null zolang de wandeling niet geteld is of van vóór 0.7.0. */
+  private PointsBreakdownValue breakdown;
+
   /** Tijdstip waarop de wandeling bewaard werd (UTC). */
   private Instant createdAt;
 }

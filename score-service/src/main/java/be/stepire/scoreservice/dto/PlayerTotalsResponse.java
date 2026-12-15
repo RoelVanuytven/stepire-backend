@@ -1,9 +1,13 @@
 package be.stepire.scoreservice.dto;
 
+import java.util.List;
+
 /**
- * Rijk en punten van een speler.
+ * Rijk en punten van een speler, voor zijn profiel.
  *
- * @param empireMeters lengte van alle straten van de speler
- * @param points totaal aantal punten
+ * @param empireMeters lengte van alle straten die van de speler zijn
+ * @param points al zijn punten samen
+ * @param municipalities zijn rijk per gemeente, grootste eerst
  */
-public record PlayerTotalsResponse(long empireMeters, long points) {}
+public record PlayerTotalsResponse(
+    long empireMeters, long points, List<MunicipalityTotal> municipalities) {}

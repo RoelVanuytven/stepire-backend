@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import be.stepire.authservice.dto.MunicipalityEmpire;
 import be.stepire.authservice.dto.PlayerResponse;
 import be.stepire.authservice.dto.PlayerSummaryResponse;
 import be.stepire.authservice.dto.PlayerTotals;
@@ -55,7 +56,8 @@ class PlayerServiceUnitTest {
   void testGetProfileReturnsPlayer() {
     // Arrange
     when(playerRepository.findByPlayerId(PLAYER_ID)).thenReturn(Optional.of(player));
-    when(gameDataClient.totalsOf(PLAYER_ID)).thenReturn(new PlayerTotals(12400, 3210));
+    when(gameDataClient.totalsOf(PLAYER_ID))
+        .thenReturn(new PlayerTotals(12400, 3210, List.of(new MunicipalityEmpire("balen", 12400))));
 
     // Act
     PlayerResponse response = playerService.getProfile(PLAYER_ID);

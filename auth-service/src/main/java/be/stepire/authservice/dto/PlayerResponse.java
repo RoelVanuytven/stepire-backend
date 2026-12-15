@@ -1,5 +1,6 @@
 package be.stepire.authservice.dto;
 
+import java.util.List;
 import lombok.Builder;
 
 /**
@@ -11,7 +12,14 @@ import lombok.Builder;
  * @param color kleur op de kaart, als #RRGGBB
  * @param empireMeters lengte van alle straten in de kleur van de speler (vanaf fase 4)
  * @param points totaal aantal punten (vanaf fase 4)
+ * @param empireByMunicipality rijk per gemeente, grootste eerst (sinds 0.7.0)
  */
 @Builder
 public record PlayerResponse(
-    String playerId, String playerName, String email, String color, int empireMeters, int points) {}
+    String playerId,
+    String playerName,
+    String email,
+    String color,
+    int empireMeters,
+    int points,
+    List<MunicipalityEmpire> empireByMunicipality) {}
