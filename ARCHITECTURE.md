@@ -39,10 +39,10 @@ met databank-id's.
 
 | Service | Opslag | Bezit |
 |---------|--------|-------|
-| auth-service | MySQL `stepire_auth` | spelers (naam, e-mail, BCrypt-hash, kleur) |
+| auth-service | MySQL `stepire_auth` | spelers (naam, e-mail, BCrypt-hash, kleur), meldingen van spelersnamen |
 | map-service | MySQL `stepire_map` | gemeenten, deelgemeenten, straten (uit Overpass) |
 | walk-service | MongoDB `stepire_walks` | wandelingen met GPS-punten (2dsphere) |
-| score-service | MySQL `stepire_score` + Redis | punten per straat, eigenaars, dagstand, schild, meldingen, schatkist; rankings in Redis |
+| score-service | MySQL `stepire_score` + Redis | punten per straat, eigenaars, dagstand, schild, meldingen, schatkist, badges; rankings in Redis |
 | weather-service | Redis (cache) | niets blijvends; antwoorden van de weerbronnen even bewaard |
 | group-service | MySQL `stepire_group` | groepen, leden, groepswandelingen, aanwezigheid |
 
