@@ -27,7 +27,7 @@ class PendingWalkScorerUnitTest {
   @Test
   void testScoredPendingWalksAreSaved() {
     when(repository.findByStatus(WalkStatus.PENDING)).thenReturn(List.of(first, second));
-    when(scorer.tryScore(any())).thenReturn(true);
+    when(scorer.attempt(any())).thenReturn(ScoreAttempt.SCORED);
 
     pending(true).scorePendingWalks();
 
@@ -38,12 +38,24 @@ class PendingWalkScorerUnitTest {
   @Test
   void testStopsAtFirstFailure() {
     when(repository.findByStatus(WalkStatus.PENDING)).thenReturn(List.of(first, second));
-    when(scorer.tryScore(first)).thenReturn(false);
+    when(scorer.attempt(first)).thenReturn(ScoreAttempt.UNAVAILABLE);
 
     pending(true).scorePendingWalks();
 
-    verify(scorer, times(1)).tryScore(any());
+    verify(scorer, times(1)).attempt(any());
     verify(repository, never()).save(any());
+  }
+
+  @Test
+  void testMapNotReadySkipsOnlyThatWalk() {
+    when(repository.findByStatus(WalkStatus.PENDING)).thenReturn(List.of(first, second));
+    when(scorer.attempt(first)).thenReturn(ScoreAttempt.MAP_NOT_READY);
+    when(scorer.attempt(second)).thenReturn(ScoreAttempt.SCORED);
+
+    pending(true).scorePendingWalks();
+
+    verify(repository, never()).save(first);
+    verify(repository).save(second);
   }
 
   @Test

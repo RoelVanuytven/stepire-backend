@@ -55,4 +55,12 @@ public interface WalkRepository extends MongoRepository<Walk, String> {
    * @return het aantal gewiste wandelingen
    */
   long deleteByPlayerId(String playerId);
+
+  /**
+   * Gescoorde wandelingen die hun ruwe GPS-punten nog hebben (om in te korten), 100 per keer.
+   *
+   * @param status altijd {@link WalkStatus#SCORED}
+   * @return hoogstens 100 wandelingen
+   */
+  List<Walk> findFirst100ByStatusAndPointsIsNotNull(WalkStatus status);
 }

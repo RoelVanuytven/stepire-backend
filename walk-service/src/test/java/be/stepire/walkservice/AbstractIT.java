@@ -25,7 +25,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 @AutoConfigureMetrics
 @Import(TestcontainersConfiguration.class)
-@TestPropertySource(properties = "stepire.walk.retry-enabled=false")
+@TestPropertySource(
+    properties = {"stepire.walk.retry-enabled=false", "stepire.walk.compact.job-enabled=false"})
 public abstract class AbstractIT {
 
   /** Speler A. */

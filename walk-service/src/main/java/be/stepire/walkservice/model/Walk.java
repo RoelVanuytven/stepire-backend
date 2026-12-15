@@ -51,10 +51,22 @@ public class Walk {
   /** Einde van de wandeling (UTC). */
   private Instant endedAt;
 
-  /** De ruwe GPS-punten, zoals de gsm ze doorgaf. */
+  /**
+   * De ruwe GPS-punten, zoals de gsm ze doorgaf. Enkel nodig zolang de punten nog niet berekend
+   * zijn: sinds 0.17.0 verdwijnen ze na het scoren (null) en blijft enkel het ingekorte spoor.
+   */
   private List<GpsPointValue> points;
 
-  /** Het spoor als GeoJSON-lijn [lon, lat], zonder dubbele punten; null bij minder dan 2. */
+  /** Aantal ruwe GPS-punten vóór het inkorten (null zolang niet ingekort). */
+  private Integer rawPointCount;
+
+  /** Tijdstip waarop de ruwe punten weggegooid en het spoor ingekort is (UTC), of null. */
+  private Instant compactedAt;
+
+  /**
+   * Het spoor als GeoJSON-lijn [lon, lat], zonder dubbele punten; null bij minder dan 2. Na het
+   * scoren ingekort (Douglas-Peucker): een rechte straat houdt enkel begin en einde over.
+   */
   @GeoSpatialIndexed(type = GeoSpatialIndexType.GEO_2DSPHERE)
   private GeoJsonLineString track;
 
