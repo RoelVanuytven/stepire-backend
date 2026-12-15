@@ -126,6 +126,23 @@ class GameControllerIT extends AbstractIT {
   }
 
   @Test
+  void testBadgesShowProgress() throws Exception {
+    score(A, TestStreets.kerkstraat(TestStreets.MONDAY)).andExpect(status().isOk());
+
+    mockMvc
+        .perform(get("/api/badges").header("X-Player-Id", A))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].badgeId").value("ONTDEKKER"))
+        .andExpect(jsonPath("$[0].progress").value(1))
+        .andExpect(jsonPath("$[0].target").value(25))
+        .andExpect(jsonPath("$[0].earned").value(false))
+        .andExpect(jsonPath("$[1].badgeId").value("VEROVERAAR"))
+        .andExpect(jsonPath("$[1].progress").value(1))
+        .andExpect(jsonPath("$[2].progress").value(1))
+        .andExpect(jsonPath("$.length()").value(9));
+  }
+
+  @Test
   void testTreasureNeedsAValidLocation() throws Exception {
     mockMvc
         .perform(get("/api/treasure?lat=200&lon=5.17").header("X-Player-Id", A))

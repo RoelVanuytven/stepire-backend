@@ -50,6 +50,10 @@ public class StreetOwner {
   @Column(name = "municipality_id", length = 100)
   private String municipalityId;
 
+  /** Provincie (slug, bv. antwerpen); null bij rijen van vóór 0.12.0 tot de aanvulling. */
+  @Column(name = "province_id", length = 100)
+  private String provinceId;
+
   /** Punten van de eigenaar in deze straat. */
   @Column(nullable = false)
   private int points;

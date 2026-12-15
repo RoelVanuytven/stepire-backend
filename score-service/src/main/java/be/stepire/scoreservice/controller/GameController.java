@@ -1,9 +1,12 @@
 package be.stepire.scoreservice.controller;
 
+import be.stepire.scoreservice.dto.BadgeResponse;
 import be.stepire.scoreservice.dto.NotificationListResponse;
 import be.stepire.scoreservice.dto.TreasureResponse;
+import be.stepire.scoreservice.service.BadgeService;
 import be.stepire.scoreservice.service.NotificationService;
 import be.stepire.scoreservice.service.TreasureService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,8 +19,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Meldingen en schatkist voor de app. De gateway zet {@code /notifications/**} en {@code /treasure}
- * om naar {@code /api/...} en geeft de speler mee in {@code X-Player-Id}.
+ * Meldingen, schatkist en badges voor de app. De gateway zet {@code /notifications/**}, {@code
+ * /treasure} en {@code /badges} om naar {@code /api/...} en geeft de speler mee in {@code
+ * X-Player-Id}.
  */
 @RestController
 @RequestMapping("/api")
@@ -26,6 +30,7 @@ public class GameController {
 
   private final NotificationService notificationService;
   private final TreasureService treasureService;
+  private final BadgeService badgeService;
 
   /**
    * Jouw meldingen, nieuwste eerst.
@@ -66,5 +71,16 @@ public class GameController {
         .today(playerId, lat, lon)
         .map(ResponseEntity::ok)
         .orElseGet(() -> ResponseEntity.noContent().build());
+  }
+
+  /**
+   * Je badges, behaald of niet.
+   *
+   * @param playerId de speler (van de gateway)
+   * @return de badges
+   */
+  @GetMapping("/badges")
+  public List<BadgeResponse> badges(@RequestHeader("X-Player-Id") String playerId) {
+    return badgeService.badges(playerId);
   }
 }

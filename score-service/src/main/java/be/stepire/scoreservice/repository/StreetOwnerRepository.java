@@ -6,8 +6,10 @@ import be.stepire.scoreservice.model.StreetOwner;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Leest en schrijft de eigenaar per straat. */
 public interface StreetOwnerRepository extends JpaRepository<StreetOwner, String> {
@@ -75,4 +77,48 @@ public interface StreetOwnerRepository extends JpaRepository<StreetOwner, String
       "select new be.stepire.scoreservice.dto.PlayerTotal(o.playerId, sum(o.lengthMeters))"
           + " from StreetOwner o where o.playerId in :playerIds group by o.playerId")
   List<PlayerTotal> sumLengthPerPlayer(@Param("playerIds") Collection<String> playerIds);
+
+  /**
+   * Rijk per speler in een provincie.
+   *
+   * @param provinceId de provincie
+   * @return per speler zijn lengte
+   */
+  @Query(
+      "select new be.stepire.scoreservice.dto.PlayerTotal(o.playerId, sum(o.lengthMeters))"
+          + " from StreetOwner o where o.provinceId = :areaId group by o.playerId")
+  List<PlayerTotal> sumLengthPerPlayerInProvince(@Param("areaId") String provinceId);
+
+  /**
+   * Rijk per speler in het hele land.
+   *
+   * @return per speler zijn lengte
+   */
+  @Query(
+      "select new be.stepire.scoreservice.dto.PlayerTotal(o.playerId, sum(o.lengthMeters))"
+          + " from StreetOwner o group by o.playerId")
+  List<PlayerTotal> sumLengthPerPlayerInCountry();
+
+  /**
+   * Vult de provincie in bij eigenaars van een gemeente (aanvulling van oude rijen).
+   *
+   * @param municipalityId de gemeente
+   * @param provinceId de provincie
+   * @return aantal rijen
+   */
+  @Transactional
+  @Modifying
+  @Query(
+      "update StreetOwner o set o.provinceId = :provinceId"
+          + " where o.municipalityId = :municipalityId and o.provinceId is null")
+  int fillProvince(
+      @Param("municipalityId") String municipalityId, @Param("provinceId") String provinceId);
+
+  /**
+   * Hoeveel straten van de speler zijn.
+   *
+   * @param playerId de speler
+   * @return aantal straten
+   */
+  long countByPlayerId(String playerId);
 }

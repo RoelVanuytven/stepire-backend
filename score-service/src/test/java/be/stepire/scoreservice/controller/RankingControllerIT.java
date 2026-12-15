@@ -138,8 +138,24 @@ class RankingControllerIT extends AbstractIT {
   }
 
   @Test
-  void testUnknownLevelOrTypeGives400() throws Exception {
+  void testCountryAndProvinceGiveKoningAndGouverneur() throws Exception {
+    ranking("country/be", ASTER)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].playerName").value("Bram"))
+        .andExpect(jsonPath("$[0].title").value("Koning"));
+
+    // Oude rijen zonder provincie: de aanvulling zet ze in de provincie van hun gemeente.
+    scoreRepository.fillProvince("dorp", "antwerpen");
+    ownerRepository.fillProvince("dorp", "antwerpen");
     ranking("province/antwerpen", ASTER)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", hasSize(2)))
+        .andExpect(jsonPath("$[0].title").value("Gouverneur"));
+  }
+
+  @Test
+  void testUnknownLevelOrTypeGives400() throws Exception {
+    ranking("planeet/aarde", ASTER)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_RANKING"));
     ranking("municipality/dorp?type=snelheid", ASTER)

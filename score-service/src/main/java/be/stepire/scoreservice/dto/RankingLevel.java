@@ -13,7 +13,13 @@ public enum RankingLevel {
   DISTRICT("district", "Baron"),
 
   /** Een gemeente (bv. Balen). */
-  MUNICIPALITY("municipality", "Burgemeester");
+  MUNICIPALITY("municipality", "Burgemeester"),
+
+  /** Een provincie (bv. antwerpen). */
+  PROVINCE("province", "Gouverneur"),
+
+  /** Het hele land (areaId {@code be}). */
+  COUNTRY("country", "Koning");
 
   private final String path;
   private final String title;

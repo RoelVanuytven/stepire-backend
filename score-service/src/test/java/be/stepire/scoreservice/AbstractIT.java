@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import be.stepire.scoreservice.repository.GameEventRepository;
 import be.stepire.scoreservice.repository.PlayerDayRepository;
 import be.stepire.scoreservice.repository.PlayerShieldRepository;
+import be.stepire.scoreservice.repository.PlayerStatsRepository;
 import be.stepire.scoreservice.repository.ScoredWalkRepository;
 import be.stepire.scoreservice.repository.StreetOwnerRepository;
 import be.stepire.scoreservice.repository.StreetScoreRepository;
@@ -28,7 +29,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * map-service (straten) en de auth-service (namen) zijn nagemaakt; de straten komen uit {@link
  * TestStreets}. Elke test begint met een lege databank en een lege Redis.
  */
-@SpringBootTest
+// Geen gouden straten in de integratietests: anders hangen de punten af van de datum.
+@SpringBootTest(properties = "stepire.score.daily.golden-every=0")
 @AutoConfigureMockMvc
 @AutoConfigureMetrics
 @Import(TestcontainersConfiguration.class)
@@ -42,6 +44,7 @@ public abstract class AbstractIT {
   @Autowired protected TreasureRepository treasureRepository;
   @Autowired protected PlayerDayRepository dayRepository;
   @Autowired protected PlayerShieldRepository shieldRepository;
+  @Autowired protected PlayerStatsRepository statsRepository;
 
   @Autowired protected StringRedisTemplate redis;
 
@@ -57,6 +60,7 @@ public abstract class AbstractIT {
     treasureRepository.deleteAll();
     dayRepository.deleteAll();
     shieldRepository.deleteAll();
+    statsRepository.deleteAll();
     redis.execute(
         (RedisCallback<Void>)
             connection -> {

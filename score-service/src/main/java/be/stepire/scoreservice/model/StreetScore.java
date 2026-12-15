@@ -59,6 +59,10 @@ public class StreetScore {
   @Column(name = "municipality_id", length = 100)
   private String municipalityId;
 
+  /** Provincie (slug, bv. antwerpen); null bij rijen van vóór 0.12.0 tot de aanvulling. */
+  @Column(name = "province_id", length = 100)
+  private String provinceId;
+
   /** Lengte van de straat in meter, overgenomen van de map-service. */
   @Column(name = "length_meters", nullable = false)
   private int lengthMeters;
