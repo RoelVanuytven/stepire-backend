@@ -18,10 +18,14 @@ Wat het doet:
   4. in de voorbije 22 uur een moment met regen zoeken (radar); daar komt één wandeling
   5. drie groepen van de nep-spelers; de speler is lid van één ervan
   6. één vrije straat vlak naast de gekozen straat blijft over voor een echte wandeling
+  7. extra's voor de spelregels van na fase 6 (mag opnieuw draaien, doet niets dubbel):
+     dagtotalen voor de maandscore van verenigingen, een schild (7 actieve dagen), een nep-speler
+     die een straat van de speler afpakt (melding "... heeft de ... veroverd") en de schatkist
+     van vandaag in de vrije straat, zodat de echte wandeling ze vindt
 
 `--remove` verwijdert de nep-spelers met al hun wandelingen, punten en groepen (zoals
-"Account verwijderen" in de app) en de demowandelingen van de speler. Punten van verwijderde
-wandelingen blijven staan, zoals in de app.
+"Account verwijderen" in de app), de demowandelingen van de speler en het demoschild. Punten
+van verwijderde wandelingen blijven staan, zoals in de app.
 """
 
 import argparse
@@ -41,6 +45,7 @@ KUBECTL = ["k3s", "kubectl", "-n", "stepire"]
 PORTS = {"auth-service": 8081, "map-service": 8082, "walk-service": 8084, "score-service": 8085,
          "weather-service": 8086, "group-service": 8087}
 BRUSSELS = ZoneInfo("Europe/Brussels")
+SCORE_DB = "stepire_score"
 STEP_METERS = 4.0  # één GPS-punt om de 4 m
 SECONDS_PER_POINT = 3  # 4 m per 3 s = 4,8 km/u: rustig wandelen
 RIVALS = [("Fien", "#D9A441"), ("JensWandelt", "#3E7C74"), ("Mieke_W", "#8A6A88"),
@@ -115,12 +120,13 @@ def meters(a, b):
     return 2 * 6_371_000 * math.asin(math.sqrt(h))
 
 
-def sql(query):
-    """Eén query op `stepire_auth`; geeft de rijen als lijsten van tekst."""
+def sql(query, database="stepire_auth"):
+    """Eén query op een databank (standaard `stepire_auth`); geeft de rijen als lijsten tekst."""
     runner = KUBECTL + ["exec", "-i", "mysql-0", "--"] if on_k3s() else \
         COMPOSE + ["exec", "-T", "mysql-auth"]
+    command = f'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -B {database} 2>/dev/null'
     out = subprocess.run(
-        runner + ["sh", "-c", 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -B stepire_auth 2>/dev/null'],
+        runner + ["sh", "-c", command],
         input=query, capture_output=True, text=True, check=True).stdout
     return [line.split("\t") for line in out.splitlines() if line]
 
@@ -266,6 +272,98 @@ def remove(urls, me):
         if walk["name"] in demo:
             call("DELETE", f"{urls['walk-service']}/api/walks/{walk['walkId']}", player=me)
             print(f"   wandeling {walk['name']} verwijderd")
+    sql(f"DELETE FROM player_shield WHERE player_id = '{me}'; "
+        f"DELETE FROM player_stats WHERE player_id = '{me}' AND shields_earned = 1 "
+        f"AND rain_walks + frost_walks + group_walks + full_streets + treasures "
+        f"+ golden_streets = 0;", SCORE_DB)
+    print("   schild verwijderd")
+
+
+def backfill_days(urls, players):
+    """Dagtotalen (`player_day`) voor wandelingen van vóór de 1%-regel.
+
+    De maandscore van verenigingen telt de punten per dag; wandelingen die bewaard werden voor
+    die tabel bestond, staan er niet in. Een dag die al een rij heeft, blijft zoals hij is.
+    """
+    rows = []
+    for player in players:
+        status, walks = call("GET", f"{urls['walk-service']}/api/walks", player=player)
+        days = {}
+        for walk in walks or []:
+            if walk.get("status") != "SCORED":
+                continue
+            day = datetime.fromisoformat(walk["startedAt"].replace("Z", "+00:00")) \
+                .astimezone(BRUSSELS).date()
+            done = days.get(day, (0, 0))
+            days[day] = (done[0] + int(walk.get("distanceMeters") or 0),
+                         done[1] + int(walk.get("points") or 0))
+        rows += [f"('{player}','{day}',{m},{p})" for day, (m, p) in days.items()]
+    if rows:
+        sql("INSERT IGNORE INTO player_day (player_id, day, meters, points) VALUES "
+            + ",".join(rows) + ";", SCORE_DB)
+    print(f"   {len(rows)} dagen nagekeken")
+
+
+def give_shield(me):
+    """Een schild alsof de speler 7 dagen op rij actief was (met de melding en de teller)."""
+    yesterday = datetime.now(BRUSSELS).date() - timedelta(days=1)
+    sql(f"INSERT INTO player_shield (player_id, streak_days, has_shield, checked_day) VALUES "
+        f"('{me}', 7, 1, '{yesterday}') ON DUPLICATE KEY UPDATE "
+        f"streak_days = GREATEST(streak_days, 7), has_shield = 1;", SCORE_DB)
+    earned = sql(f"SELECT COUNT(*) FROM game_event WHERE player_id = '{me}' "
+                 f"AND type = 'SHIELD_EARNED';", SCORE_DB)
+    if earned and earned[0][0] != "0":
+        print("   schild bestond al")
+        return
+    when = local_time(0, 3, 5).strftime("%Y-%m-%d %H:%M:%S")
+    sql(f"INSERT INTO game_event (player_id, type, created_at, is_read) VALUES "
+        f"('{me}', 'SHIELD_EARNED', '{when}', 0);", SCORE_DB)
+    sql(f"INSERT INTO player_stats (player_id, rain_walks, frost_walks, group_walks, full_streets, "
+        f"treasures, golden_streets, shields_earned) VALUES ('{me}', 0, 0, 0, 0, 0, 0, 1) "
+        f"ON DUPLICATE KEY UPDATE shields_earned = GREATEST(shields_earned, 1);", SCORE_DB)
+    print("   schild gegeven (7 actieve dagen)")
+
+
+def take_over(urls, rival, rival_name, me, streets):
+    """De nep-speler wandelt een straat van de speler tot hij er eigenaar van is.
+
+    Dat gebeurt met gewone wandelingen, dus de score-service maakt zelf de melding
+    "... heeft de ... veroverd. Pak ze terug!" voor de speler.
+    """
+    lost = sql(f"SELECT COUNT(*) FROM game_event WHERE player_id = '{me}' "
+               f"AND type = 'STREET_LOST' AND other_player_id = '{rival}';", SCORE_DB)
+    if lost and lost[0][0] != "0":
+        print(f"   {rival_name} pakte al een straat af: overgeslagen")
+        return
+    shown = owners(urls, [s["streetId"] for s in streets])
+    target = next((s for s in streets
+                   if shown.get(s["streetId"], {}).get("playerId") == me), None)
+    if not target:
+        print("   de speler is nergens eigenaar: overgeslagen")
+        return
+    for days, hour in ((0, 12), (3, 12), (4, 12), (6, 12)):
+        save_walk(urls, rival, gps_points(route([target], target["lines"][0][0]),
+                                          local_time(days, hour, 15)))
+        owner = owners(urls, [target["streetId"]]).get(target["streetId"], {})
+        if owner.get("playerId") == rival:
+            print(f"   {rival_name} is nu eigenaar van {target['name']}")
+            return
+    print(f"   {target['name']}: {rival_name} raakte er niet voorbij")
+
+
+def place_treasure(me, street):
+    """De schatkist van vandaag in de vrije straat (midden van de langste lijn), zodat de echte
+    wandeling ze vindt. Een kist die vandaag al gevonden is, blijft staan."""
+    line = max(street["lines"], key=len)
+    lon, lat = line[len(line) // 2]
+    today = datetime.now(BRUSSELS).date()
+    name = street["name"].replace("'", "''")
+    sql(f"INSERT INTO treasure (player_id, day, street_id, street_name, lon, lat) VALUES "
+        f"('{me}', '{today}', '{street['streetId']}', '{name}', {lon}, {lat}) "
+        "ON DUPLICATE KEY UPDATE "
+        + ", ".join(f"{c} = IF(found_at IS NULL, VALUES({c}), {c})"
+                    for c in ("street_id", "street_name", "lon", "lat")) + ";", SCORE_DB)
+    print(f"   schatkist: {street['name']} ({lon:.6f},{lat:.6f})")
 
 
 def main():
@@ -302,6 +400,7 @@ def main():
     touching = [s for s in near if s["streetId"] not in taken and 120 <= s["lengthMeters"] <= 450
                 and min(meters(p, q) for ln in s["lines"] for p in ln
                         for hl in home["lines"] for q in hl) < 15]
+    touching.sort(key=lambda s: not s.get("golden"))  # een gouden straat eerst (x3)
     live = touching[0] if touching else None
     near = [s for s in near if s is not live]
     print(f"   {len(near)} straten in de buurt; vrij voor de echte wandeling: "
@@ -351,16 +450,26 @@ def main():
                  player=ids[member])
         print(f"   {name}: {1 + len(members)} leden")
 
-    print("7. Overzicht")
+    print("7. Extra's (dagtotalen, schild, overname, schatkist)")
+    backfill_days(urls, [me] + [player for player, _ in rivals.values()])
+    give_shield(me)
+    take_over(urls, rivals["Tuur"][0], "Tuur", me, [home] + near[:8])
+    if live:
+        place_treasure(me, live)
+
+    print("8. Overzicht")
     status, totals = call("GET", f"{urls['score-service']}/api/internal/players/{me}/totals")
     print(f"   {my_name}: {totals}")
     shown = owners(urls, [s["streetId"] for s in [home] + near[:20]])
     for s in [home] + near[:20]:
         print(f"   {s['name'][:28]:28} {shown.get(s['streetId'], {}).get('playerName', 'vrij')}")
+    golden = [s["name"] for s in [home] + near + ([live] if live else []) if s.get("golden")]
+    print(f"   gouden straten vandaag in de buurt: {', '.join(golden) or 'geen'}")
     print(f"START {start[0]:.6f},{start[1]:.6f}")
     if live:
         line = max(live["lines"], key=len)
-        print(f"LIVE {live['name']} {live['lengthMeters']} m: "
+        gold = " GOUD" if live.get("golden") else ""
+        print(f"LIVE {live['name']} {live['lengthMeters']} m{gold}: "
               + " ".join(f"{p[0]:.6f},{p[1]:.6f}" for p in line))
 
 
