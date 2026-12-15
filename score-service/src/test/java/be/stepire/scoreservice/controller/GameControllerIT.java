@@ -139,7 +139,9 @@ class GameControllerIT extends AbstractIT {
         .andExpect(jsonPath("$[1].badgeId").value("VEROVERAAR"))
         .andExpect(jsonPath("$[1].progress").value(1))
         .andExpect(jsonPath("$[2].progress").value(1))
-        .andExpect(jsonPath("$.length()").value(9));
+        .andExpect(jsonPath("$[9].badgeId").value("GESCHIEDSCHRIJVER"))
+        .andExpect(jsonPath("$[9].progress").value(0))
+        .andExpect(jsonPath("$.length()").value(10));
   }
 
   @Test

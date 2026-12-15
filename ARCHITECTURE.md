@@ -25,7 +25,8 @@ flowchart LR
   walk --> mongo[(MongoDB)]
   score --> redis
   weather --> redis
-  map -. eenmalig .-> overpass[Overpass / OpenStreetMap]
+  map -. eenmalig + etymologie elke dag .-> overpass[Overpass / OpenStreetMap]
+  map -. straatverhalen .-> wiki[Wikidata, Wikipedia]
   weather -.-> bronnen[LibreWXR, OPERA, MET Norway, OpenWeatherMap]
   prom[Prometheus] -. elke 15 s .-> gw & auth & map & walk & score & weather & group
   graf --> prom
@@ -40,7 +41,7 @@ met databank-id's.
 | Service | Opslag | Bezit |
 |---------|--------|-------|
 | auth-service | MySQL `stepire_auth` | spelers (naam, e-mail, BCrypt-hash, kleur), meldingen van spelersnamen |
-| map-service | MySQL `stepire_map` | gemeenten, deelgemeenten, straten (uit Overpass) |
+| map-service | MySQL `stepire_map` | gemeenten, deelgemeenten, straten (uit Overpass), straatverhalen en hun dagen (Wikidata/Wikipedia), voorstellen |
 | walk-service | MongoDB `stepire_walks` | wandelingen met GPS-punten (2dsphere) |
 | score-service | MySQL `stepire_score` + Redis | punten per straat, eigenaars, dagstand, schild, meldingen, schatkist, badges; rankings in Redis |
 | weather-service | Redis (cache) | niets blijvends; antwoorden van de weerbronnen even bewaard |

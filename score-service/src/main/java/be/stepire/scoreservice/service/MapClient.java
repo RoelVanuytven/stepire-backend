@@ -1,9 +1,11 @@
 package be.stepire.scoreservice.service;
 
+import be.stepire.scoreservice.dto.MapJubilee;
 import be.stepire.scoreservice.dto.MapMunicipality;
 import be.stepire.scoreservice.dto.MapStreet;
 import be.stepire.scoreservice.dto.TrackSegment;
 import be.stepire.scoreservice.exception.MapUnavailableException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -111,6 +113,27 @@ public class MapClient {
     } catch (RestClientException ex) {
       log.warn("Straten ophalen mislukt voor {}: {}", bbox, ex.getMessage());
       throw new MapUnavailableException();
+    }
+  }
+
+  /**
+   * Straten met een rond jubileum op een dag (x5).
+   *
+   * @param day de dag
+   * @return de straten, of leeg als de map-service niet antwoordt
+   */
+  public List<MapJubilee> jubilees(LocalDate day) {
+    try {
+      MapJubilee[] result =
+          mapRestClient
+              .get()
+              .uri("/api/internal/stories/jubilees?date={date}", day.toString())
+              .retrieve()
+              .body(MapJubilee[].class);
+      return result == null ? List.of() : Arrays.asList(result);
+    } catch (RestClientException ex) {
+      log.warn("Jubilea ophalen mislukt: {}", ex.getMessage());
+      return List.of();
     }
   }
 

@@ -118,7 +118,7 @@ public class ScoreWriter {
     if (points.points() == 0) {
       return Optional.empty();
     }
-    points = streetBonuses.apply(request.playerId(), day, streetId, points);
+    points = streetBonuses.apply(request.playerId(), day, walk.street(), points);
     Optional<String> ownerBefore = ownershipService.ownerOf(streetId);
     if (score == null) {
       score = StreetScore.builder().playerId(request.playerId()).streetId(streetId).build();

@@ -7,9 +7,11 @@ import be.stepire.scoreservice.dto.PlayerMonthTotal;
 import be.stepire.scoreservice.dto.PlayerTotalsResponse;
 import be.stepire.scoreservice.dto.ScoreWalkRequest;
 import be.stepire.scoreservice.dto.ScoreWalkResponse;
+import be.stepire.scoreservice.dto.StoryDecisionRequest;
 import be.stepire.scoreservice.service.MonthTotalsService;
 import be.stepire.scoreservice.service.OwnerQueryService;
 import be.stepire.scoreservice.service.PlayerScoreService;
+import be.stepire.scoreservice.service.StoryEventService;
 import be.stepire.scoreservice.service.WalkScoringService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -37,6 +39,7 @@ public class InternalScoreController {
   private final OwnerQueryService ownerQueryService;
   private final PlayerScoreService playerScoreService;
   private final MonthTotalsService monthTotalsService;
+  private final StoryEventService storyEventService;
 
   /**
    * Berekent de punten van een wandeling (walk-service).
@@ -104,5 +107,18 @@ public class InternalScoreController {
   public List<String> knownStreets(
       @PathVariable String playerId, @Valid @RequestBody OwnersRequest request) {
     return ownerQueryService.knownStreets(playerId, request.streetIds());
+  }
+
+  /**
+   * Een voorstel voor een straatverhaal is goed- of afgekeurd (map-service): melding en badge.
+   *
+   * @param playerId wie het voorstel deed
+   * @param request de beslissing
+   */
+  @PostMapping("/players/{playerId}/story-decisions")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void storyDecided(
+      @PathVariable String playerId, @Valid @RequestBody StoryDecisionRequest request) {
+    storyEventService.decided(playerId, request);
   }
 }

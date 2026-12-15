@@ -6,7 +6,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -31,6 +33,33 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(StepireException.class)
   public ResponseEntity<ErrorResponse> handleStepire(StepireException ex) {
     return build(ex.getStatus(), ex.getCode(), ex.getMessage());
+  }
+
+  /**
+   * Een veld in de JSON klopt niet (bv. een te korte naam in een voorstel).
+   *
+   * @param ex de fout van de validatie
+   * @return 400 met het eerste veld dat niet klopt
+   */
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+    String message =
+        ex.getBindingResult().getFieldErrors().stream()
+            .findFirst()
+            .map(error -> error.getField() + ": " + error.getDefaultMessage())
+            .orElse("Ongeldige invoer");
+    return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", message);
+  }
+
+  /**
+   * Het verzoek bevat geen leesbare JSON.
+   *
+   * @param ex de fout van Spring
+   * @return 400
+   */
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex) {
+    return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Ongeldige JSON");
   }
 
   /**

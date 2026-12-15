@@ -2,9 +2,14 @@ package be.stepire.mapservice;
 
 import be.stepire.mapservice.repository.DistrictRepository;
 import be.stepire.mapservice.repository.MunicipalityRepository;
+import be.stepire.mapservice.repository.StoryDateRepository;
+import be.stepire.mapservice.repository.StorySuggestionRepository;
 import be.stepire.mapservice.repository.StreetRepository;
+import be.stepire.mapservice.repository.StreetStoryRepository;
 import be.stepire.mapservice.service.OverpassClient;
 import be.stepire.mapservice.service.OwnerClient;
+import be.stepire.mapservice.service.StoryNotifier;
+import be.stepire.mapservice.service.WikiClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
@@ -39,8 +44,21 @@ public abstract class AbstractIT {
   /** De score-service is nagemaakt; zonder afspraak zijn alle straten vrij. */
   @MockitoBean protected OwnerClient ownerClient;
 
+  /** Wikidata en Wikipedia zijn nagemaakt. */
+  @MockitoBean protected WikiClient wikiClient;
+
+  /** De melding aan de score-service over voorstellen is nagemaakt. */
+  @MockitoBean protected StoryNotifier storyNotifier;
+
+  @Autowired protected StreetStoryRepository storyRepository;
+  @Autowired protected StoryDateRepository storyDateRepository;
+  @Autowired protected StorySuggestionRepository suggestionRepository;
+
   @BeforeEach
   void emptyDatabase() {
+    suggestionRepository.deleteAll();
+    storyDateRepository.deleteAll();
+    storyRepository.deleteAll();
     streetRepository.deleteAll();
     districtRepository.deleteAll();
     municipalityRepository.deleteAll();

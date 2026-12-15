@@ -51,4 +51,8 @@ public class PlayerStats {
   /** Verdiende schilden. */
   @Column(name = "shields_earned", nullable = false)
   private int shieldsEarned;
+
+  /** Goedgekeurde voorstellen voor straatverhalen; null bij spelers van vóór 0.13.0. */
+  @Column(name = "stories_approved")
+  private Integer storiesApproved;
 }

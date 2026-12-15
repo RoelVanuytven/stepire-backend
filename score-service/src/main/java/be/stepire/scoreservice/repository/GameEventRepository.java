@@ -1,6 +1,8 @@
 package be.stepire.scoreservice.repository;
 
 import be.stepire.scoreservice.model.GameEvent;
+import be.stepire.scoreservice.model.GameEventType;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -42,4 +44,16 @@ public interface GameEventRepository extends JpaRepository<GameEvent, Long> {
    * @param playerId de speler
    */
   void deleteByPlayerId(String playerId);
+
+  /**
+   * Kreeg de speler sinds een moment al een melding van die soort voor die straat?
+   *
+   * @param playerId de speler
+   * @param type soort melding
+   * @param streetId de straat
+   * @param since vanaf
+   * @return ja of nee
+   */
+  boolean existsByPlayerIdAndTypeAndStreetIdAndCreatedAtAfter(
+      String playerId, GameEventType type, String streetId, Instant since);
 }

@@ -1,6 +1,8 @@
 package be.stepire.mapservice.mapper;
 
 import be.stepire.mapservice.dto.OwnerInfo;
+import be.stepire.mapservice.dto.StreetBirthday;
+import be.stepire.mapservice.dto.StreetDates;
 import be.stepire.mapservice.dto.StreetResponse;
 import be.stepire.mapservice.model.Street;
 import org.springframework.stereotype.Component;
@@ -17,10 +19,17 @@ public class StreetMapper {
    * @param owner de eigenaar, of null als de straat vrij is
    * @param provinceId provincie van de straat, of null
    * @param golden de straat is vandaag goud
+   * @param birthday vandaag jarig, of null
+   * @param dates de dagen waarop de straat jarig is, of null
    * @return de straat voor de app
    */
   public StreetResponse toResponse(
-      Street street, OwnerInfo owner, String provinceId, boolean golden) {
+      Street street,
+      OwnerInfo owner,
+      String provinceId,
+      boolean golden,
+      StreetBirthday birthday,
+      StreetDates dates) {
     return new StreetResponse(
         street.getStreetId(),
         street.getName(),
@@ -31,6 +40,8 @@ public class StreetMapper {
         owner == null ? null : owner.playerName(),
         owner == null ? null : owner.color(),
         provinceId,
-        golden);
+        golden,
+        birthday,
+        dates == null ? null : dates.anniversaries());
   }
 }

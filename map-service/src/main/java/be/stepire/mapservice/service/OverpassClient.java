@@ -57,6 +57,53 @@ public class OverpassClient {
   }
 
   /**
+   * Haalt de wegen van één gemeente op die een etymologie hebben ({@code name:etymology:wikidata}
+   * of {@code name:etymology}): enkel hun id en eigenschappen, geen punten. Een lege lijst is hier
+   * een geldig antwoord (nog niemand vulde iets in).
+   *
+   * @param nisCode officiële code van de gemeente
+   * @return het antwoord van de eerste server die antwoordde zonder fout
+   * @throws OverpassUnavailableException als geen enkele server bruikbaar antwoordde
+   */
+  public OverpassResponse fetchEtymology(String nisCode) {
+    String query = buildEtymologyQuery(nisCode);
+    List<String> problems = new ArrayList<>();
+    for (String server : properties.overpassServers()) {
+      try {
+        OverpassResponse response = post(server, query);
+        if (response != null && response.elements() != null && response.remark() == null) {
+          return response;
+        }
+        problems.add(server + ": onvolledig antwoord" + remarkOf(response));
+      } catch (RestClientException ex) {
+        problems.add(server + ": " + ex.getMessage());
+      }
+    }
+    throw new OverpassUnavailableException(
+        "Etymologie niet opgehaald: " + String.join(" | ", problems));
+  }
+
+  /**
+   * Zoekopdracht voor de etymologie: wegen met een naam en een van beide sleutels.
+   *
+   * @param nisCode officiële code van de gemeente
+   * @return de zoekopdracht
+   */
+  String buildEtymologyQuery(String nisCode) {
+    return """
+    [out:json][timeout:90];
+    rel["boundary"="administrative"]["admin_level"="8"]["ref:INS"="%s"];
+    map_to_area->.gebied;
+    (
+      way(area.gebied)["highway"]["name"]["name:etymology:wikidata"];
+      way(area.gebied)["highway"]["name"]["name:etymology"];
+    );
+    out tags;
+    """
+        .formatted(nisCode);
+  }
+
+  /**
    * De zoekopdracht in Overpass QL. Drie delen: de gemeentegrens, de deelgemeenten (niveau 9)
    * binnen de gemeente, en alle wegen met een naam. Snelwegen en wegen in aanleg laten we weg: daar
    * kan je niet wandelen.

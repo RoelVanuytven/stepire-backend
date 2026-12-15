@@ -11,5 +11,11 @@ public enum GameEventType {
   /** Het schild ving een inactieve dag op. */
   SHIELD_USED,
   /** De schatkist van vandaag gevonden. */
-  TREASURE_FOUND
+  TREASURE_FOUND,
+  /** Morgen is een straat in je gemeente 100, 150, 200 … jaar jarig: x5. */
+  JUBILEE_TOMORROW,
+  /** Je voorstel voor een straatverhaal is goedgekeurd. */
+  STORY_APPROVED,
+  /** Je voorstel voor een straatverhaal is afgekeurd. */
+  STORY_REJECTED
 }

@@ -51,6 +51,8 @@ spec:
               value: "walk-service:8084"
             - name: GROUP_SERVICE_BASEURL
               value: "group-service:8087"
+            - name: MAP_SERVICE_BASEURL
+              value: "map-service:8082"
             # /actuator/health/liveness en /readiness voor de probes hieronder
             - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
               value: "true"

@@ -14,6 +14,8 @@ heeft, staat in deze map.
 | `Caddyfile` | HTTPS en doorsturen naar de gateway (Compose) |
 | `k8s/` | Kubernetes-manifesten (zie [`k8s/README.md`](k8s/README.md)), `switch-to-k3s.sh`, `grafana-password.sh`, `Caddyfile` voor k3s |
 | `smoke-test.py` | Rooktest op de server, zonder account (Compose en k3s) |
+| `demo-data.py` | Demodata voor de uitlegvideo en de demo (nep-spelers, wandelingen, groepen) |
+| `story-suggestions.py` | Voorstellen voor straatverhalen bekijken en goed- of afkeuren (beheerder) |
 
 Huidige server: `https://152-70-59-254.sslip.io` (regio Amsterdam, 2 OCPU, 12 GB, k3s).
 
@@ -205,6 +207,24 @@ sudo docker compose -f docker-compose.prod.yml logs map-service | grep -i -E "in
 sudo tail /var/log/stepire-update.log                                 # wat deed de laatste update?
 free -m                                                               # hoeveel geheugen is er vrij?
 ```
+
+## Straatverhalen: voorstellen goedkeuren (op de server)
+
+De map-service leest elke dag (en 3 minuten na het starten) de etymologie van de straten in uit
+OpenStreetMap (`name:etymology:wikidata`, `name:etymology`) en zoekt de naamgever op bij Wikidata
+en Wikipedia. Spelers kunnen in de app ook zelf voorstellen naar wie een straat genoemd is. Die
+voorstellen keur je goed of af met:
+
+```bash
+ssh -i ~/.ssh/stepire_key ubuntu@<ip>
+curl -fsSLO https://raw.githubusercontent.com/RoelVanuytven/stepire-backend/main/deploy/story-suggestions.py
+sudo python3 story-suggestions.py               # lijst van wat wacht
+sudo python3 story-suggestions.py --approve 12  # of --reject 12
+```
+
+Manueel (k3s): `IP=$(sudo k3s kubectl -n stepire get svc map-service -o jsonpath={.spec.clusterIP})`,
+dan `curl -s http://$IP:8082/api/internal/story-suggestions` en
+`curl -s -X POST http://$IP:8082/api/internal/story-suggestions/12/approve`.
 
 ## Rooktest: wandelen, scoren, rankings, weer, groepen, rate limiting en monitoring (op de server)
 

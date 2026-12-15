@@ -41,4 +41,20 @@ class NotificationMapperUnitTest {
     assertEquals("Schatkist gevonden in de Kapelstraat: +50 punten!", treasure.text());
     assertEquals("TREASURE_FOUND", treasure.type());
   }
+
+  @Test
+  void testStoryTexts() {
+    GameEvent jubilee = event(GameEventType.JUBILEE_TOMORROW, "Pieter Coutereelstraat", 5);
+    jubilee.setDetail("200 jaar geleden geboren: Pieter Coutereel");
+    assertEquals(
+        "Morgen 200 jaar geleden geboren: Pieter Coutereel. Wandel dan door de Pieter"
+            + " Coutereelstraat voor x5 punten!",
+        mapper.toResponse(jubilee, null).text());
+    assertEquals(
+        "Je straatverhaal voor de Kerkstraat is goedgekeurd. Bedankt, geschiedschrijver!",
+        mapper.toResponse(event(GameEventType.STORY_APPROVED, "Kerkstraat", null), null).text());
+    assertEquals(
+        "Je voorstel voor de Kerkstraat werd niet goedgekeurd.",
+        mapper.toResponse(event(GameEventType.STORY_REJECTED, "Kerkstraat", null), null).text());
+  }
 }

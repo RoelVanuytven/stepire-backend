@@ -14,7 +14,8 @@ Stappen:
   2. een wandeling langs die straat bewaren bij de walk-service (die vraagt de weerbonus en laat
      ze scoren)
   3. controleren: status SCORED, punten > 0, straat veroverd, weerbonus ingevuld
-  4. eigenaar en totalen opvragen bij de score-service, en de kaart bij de map-service
+  4. eigenaar en totalen opvragen bij de score-service, de kaart en het straatverhaal bij de
+     map-service
   5. rankings van de straat, de deelgemeente en de gemeente (Redis)
   6. weer: elke weerbron apart (LibreWXR, OPERA, MET Norway, OpenWeatherMap) en de bonus van nu
   7. groepen: aanmaken, zoeken, aansluiten, verlaten, verwijderen (met een tweede wegwerpspeler)
@@ -171,6 +172,10 @@ def main():
     status, shown = call("GET", f"{urls['map-service']}/api/map/streets?bbox={bbox}")
     check(status == 200 and any(s["streetId"] == street["streetId"] for s in shown or []),
           "de kaart (met eigenaars) antwoordt")
+    story_url = f"{urls['map-service']}/api/map/streets/{street['streetId']}/story"
+    status, story = call("GET", story_url, player=player)
+    check(status == 200 and story["status"] in ("UNLOCKED", "NONE"),
+          f"straatverhaal na de wandeling: {story and story['status']} ({status})")
 
     rankings(urls, street, player)
     weather(urls, lon, lat)
