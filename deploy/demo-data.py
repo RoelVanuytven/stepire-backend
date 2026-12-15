@@ -401,14 +401,14 @@ def story_walk(urls, me, street):
     print(f"   verhaal van {street['name']} staat open")
 
 
-def demo_birthday(municipality, street):
+def demo_birthday(street):
     """Demodatum: een gebeurtenis van precies 100 jaar geleden op vandaag (jarig, x5).
 
     Vorige demodatums (zelfde soort en jaartal-marker in de gemeente) gaan eerst weg; zo kan het
     script elke dag opnieuw draaien. Zonder straat ruimt het enkel op.
     """
     today = datetime.now(BRUSSELS).date()
-    remove_demo_birthday(municipality)
+    remove_demo_birthday()
     if not street:
         print("   geen verhaalstraat voor de demodatum")
         return
@@ -418,11 +418,16 @@ def demo_birthday(municipality, street):
     print(f"   {street['name']} is vandaag jarig (demodatum, {DEMO_EVENT_YEARS} jaar)")
 
 
-def remove_demo_birthday(municipality):
-    """Haalt de demodatums weg: GEBEURTENIS, precies 100 jaar voor dit of vorig jaar."""
+def remove_demo_birthday():
+    """Haalt de demodatums weg: GEBEURTENIS, precies 100 jaar voor dit of vorig jaar.
+
+    In alle gemeenten: de dichtste verhaalstraat kan over de grens liggen (Wezel ligt op de grens
+    van Balen en Mol). Een echte datum blijft staan als het jaartal in de tekst van het verhaal
+    staat.
+    """
     year = datetime.now(BRUSSELS).year - DEMO_EVENT_YEARS
     sql(f"DELETE FROM story_date WHERE kind = 'GEBEURTENIS' AND year_value IN ({year - 1}, "
-        f"{year}) AND street_id LIKE '{municipality}-%' AND id NOT IN (SELECT id FROM ("
+        f"{year}) AND id NOT IN (SELECT id FROM ("
         f"SELECT d.id FROM story_date d JOIN street_story s ON s.street_id = d.street_id "
         f"WHERE s.text LIKE CONCAT('%', d.year_value, '%')) AS echt);", MAP_DB)
 
@@ -450,7 +455,7 @@ def main():
     print(f"   speler {my_name} ({my_color})")
     if args.remove:
         remove(urls, me)
-        remove_demo_birthday(args.municipality)
+        remove_demo_birthday()
         print("   demodatum bij de straatverhalen verwijderd")
         return
     home = find_street(urls, args.municipality, args.street)
@@ -535,7 +540,7 @@ def main():
     if dated:
         story_walk(urls, me, dated[0])
     others = [st for st in stories if not dated or st["streetId"] != dated[0]["streetId"]]
-    demo_birthday(args.municipality, others[0] if others else None)
+    demo_birthday(others[0] if others else None)
 
     print("9. Overzicht")
     status, totals = call("GET", f"{urls['score-service']}/api/internal/players/{me}/totals")
