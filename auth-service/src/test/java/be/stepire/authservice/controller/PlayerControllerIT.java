@@ -12,10 +12,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import be.stepire.authservice.AbstractIT;
+import be.stepire.authservice.dto.MunicipalityEmpire;
 import be.stepire.authservice.dto.PlayerTotals;
 import be.stepire.authservice.model.Player;
 import be.stepire.authservice.repository.PlayerRepository;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -105,12 +107,14 @@ class PlayerControllerIT extends AbstractIT {
 
   @Test
   void testGetMeShowsEmpireAndPointsFromScoreService() throws Exception {
-    when(gameDataClient.totalsOf(PLAYER_ID)).thenReturn(new PlayerTotals(12400, 3210));
+    when(gameDataClient.totalsOf(PLAYER_ID))
+        .thenReturn(new PlayerTotals(12400, 3210, List.of(new MunicipalityEmpire("balen", 12400))));
 
     mockMvc
         .perform(get("/api/players/me").header(PlayerController.PLAYER_ID_HEADER, PLAYER_ID))
         .andExpect(jsonPath("$.empireMeters").value(12400))
-        .andExpect(jsonPath("$.points").value(3210));
+        .andExpect(jsonPath("$.points").value(3210))
+        .andExpect(jsonPath("$.empireByMunicipality[0].municipalityId").value("balen"));
   }
 
   @Test

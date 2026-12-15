@@ -5,6 +5,7 @@ import be.stepire.authservice.dto.PlayerResponse;
 import be.stepire.authservice.dto.PlayerSummaryResponse;
 import be.stepire.authservice.dto.PlayerTotals;
 import be.stepire.authservice.model.Player;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 /** Zet een {@link Player} om naar de DTO's voor de API. De entity zelf gaat nooit naar buiten. */
@@ -37,6 +38,7 @@ public class PlayerMapper {
         .color(player.getColor())
         .empireMeters((int) known.empireMeters())
         .points((int) known.points())
+        .empireByMunicipality(known.municipalities() == null ? List.of() : known.municipalities())
         .build();
   }
 
@@ -60,5 +62,17 @@ public class PlayerMapper {
    */
   public AuthResponse toAuthResponse(String token, Player player) {
     return new AuthResponse(token, toResponse(player));
+  }
+
+  /**
+   * Maakt het antwoord na inloggen, met rijk en punten erbij.
+   *
+   * @param token het nieuwe token
+   * @param player de speler
+   * @param totals rijk en punten
+   * @return token en profiel
+   */
+  public AuthResponse toAuthResponse(String token, Player player, PlayerTotals totals) {
+    return new AuthResponse(token, toResponse(player, totals));
   }
 }

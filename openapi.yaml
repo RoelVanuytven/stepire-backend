@@ -582,6 +582,18 @@ components:
         color: { type: string, pattern: "^#[0-9A-Fa-f]{6}$", example: "#C4552D" }
         empireMeters: { type: integer, description: Lengte van alle straten in jouw kleur, example: 12400 }
         points: { type: integer, example: 3210 }
+        empireByMunicipality:
+          type: array
+          description: >-
+            Jouw rijk per gemeente, grootste eerst (sinds 0.7.0). Samen met totalLengthMeters van
+            GET /map/municipalities geeft dat "12,4 km · 8% van Balen". Ook in het antwoord van
+            POST /auth/login, zodat het profiel meteen klopt.
+          items:
+            type: object
+            required: [municipalityId, empireMeters]
+            properties:
+              municipalityId: { type: string, example: balen }
+              empireMeters: { type: integer, format: int64, example: 5200 }
     PlayerUpdateRequest:
       type: object
       properties:

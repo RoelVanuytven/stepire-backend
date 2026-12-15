@@ -1,5 +1,6 @@
 package be.stepire.mapservice.repository;
 
+import be.stepire.mapservice.dto.MunicipalityLength;
 import be.stepire.mapservice.model.Street;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -40,4 +41,14 @@ public interface StreetRepository extends JpaRepository<Street, Long> {
       "delete from Street s where s.districtId in"
           + " (select d.id from District d where d.municipalityId = :municipalityId)")
   void deleteByMunicipality(@Param("municipalityId") String municipalityId);
+
+  /**
+   * De totale stratenlengte per gemeente (voor "x% van Balen" in het profiel).
+   *
+   * @return per gemeente de som van de lengtes
+   */
+  @Query(
+      "select new be.stepire.mapservice.dto.MunicipalityLength(d.municipalityId, sum(s.lengthMeters))"
+          + " from Street s join s.district d group by d.municipalityId")
+  List<MunicipalityLength> sumLengthPerMunicipality();
 }

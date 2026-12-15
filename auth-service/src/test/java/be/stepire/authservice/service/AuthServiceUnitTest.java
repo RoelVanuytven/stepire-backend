@@ -10,6 +10,8 @@ import static org.mockito.Mockito.when;
 
 import be.stepire.authservice.dto.AuthResponse;
 import be.stepire.authservice.dto.LoginRequest;
+import be.stepire.authservice.dto.MunicipalityEmpire;
+import be.stepire.authservice.dto.PlayerTotals;
 import be.stepire.authservice.dto.RegisterRequest;
 import be.stepire.authservice.exception.InvalidCredentialsException;
 import be.stepire.authservice.exception.ParentEmailRequiredException;
@@ -20,6 +22,7 @@ import be.stepire.authservice.repository.PlayerRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +41,7 @@ class AuthServiceUnitTest {
   @Mock private PlayerRepository playerRepository;
   @Mock private PasswordEncoder passwordEncoder;
   @Mock private TokenService tokenService;
+  @Mock private GameDataClient gameDataClient;
 
   private AuthService authService;
 
@@ -50,7 +54,8 @@ class AuthServiceUnitTest {
             new PlayerNameValidator(),
             passwordEncoder,
             tokenService,
-            Clock.fixed(FIXED_TIME, ZoneOffset.UTC));
+            Clock.fixed(FIXED_TIME, ZoneOffset.UTC),
+            gameDataClient);
   }
 
   @Test
@@ -128,18 +133,24 @@ class AuthServiceUnitTest {
   }
 
   @Test
-  void testLoginWithCorrectPasswordReturnsToken() {
+  void testLoginWithCorrectPasswordReturnsTokenAndTotals() {
     // Arrange
-    Player player = Player.builder().playerName("Stap").passwordHash("gehasht").build();
+    Player player =
+        Player.builder().playerId("p1").playerName("Stap").passwordHash("gehasht").build();
     when(playerRepository.findByEmail("stap@example.com")).thenReturn(Optional.of(player));
     when(passwordEncoder.matches("wandelen123", "gehasht")).thenReturn(true);
     when(tokenService.createToken(player)).thenReturn("het-token");
+    when(gameDataClient.totalsOf("p1"))
+        .thenReturn(new PlayerTotals(6100, 1293, List.of(new MunicipalityEmpire("balen", 5200))));
 
     // Act
     AuthResponse response = authService.login(new LoginRequest("Stap@example.com", "wandelen123"));
 
     // Assert
     assertEquals("het-token", response.token());
+    assertEquals(6100, response.player().empireMeters());
+    assertEquals(1293, response.player().points());
+    assertEquals("balen", response.player().empireByMunicipality().getFirst().municipalityId());
   }
 
   @Test

@@ -48,6 +48,7 @@ class MapControllerIT extends AbstractIT {
         .andExpect(jsonPath("$[0].name").value("Testgem"))
         .andExpect(jsonPath("$[0].center[0]").value(5.1))
         .andExpect(jsonPath("$[0].center[1]").value(51.15))
+        .andExpect(jsonPath("$[0].totalLengthMeters").isNumber())
         .andExpect(jsonPath("$[0].districts", hasSize(2)))
         .andExpect(jsonPath("$[0].districts[0].districtId").value("testgem-oostdorp"))
         .andExpect(jsonPath("$[0].districts[0].name").value("Oostdorp"))
