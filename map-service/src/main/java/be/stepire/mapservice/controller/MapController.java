@@ -8,6 +8,7 @@ import be.stepire.mapservice.service.MapService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,6 +34,17 @@ public class MapController {
   @GetMapping("/municipalities")
   public List<MunicipalityResponse> getMunicipalities() {
     return mapService.getMunicipalities();
+  }
+
+  /**
+   * Alle straten van één gemeente, om offline te bewaren in de app.
+   *
+   * @param municipalityId de gemeente
+   * @return de straten met hun eigenaar
+   */
+  @GetMapping("/municipalities/{municipalityId}/streets")
+  public List<StreetResponse> getMunicipalityStreets(@PathVariable String municipalityId) {
+    return mapService.getMunicipalityStreets(municipalityId);
   }
 
   /**

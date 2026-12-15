@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.10.0
+  version: 0.11.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -142,6 +142,34 @@ paths:
                 items: { $ref: "#/components/schemas/MunicipalityResponse" }
         "401":
           description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /map/municipalities/{municipalityId}/streets:
+    get:
+      tags: [map]
+      summary: Alle straten van één gemeente (Download mijn gemeente, offline)
+      description: >
+        Zelfde vorm als GET /map/streets, met de eigenaar op het moment van downloaden. De app bewaart
+        dit op de gsm, zodat de kaart en het opnemen ook zonder netwerk werken.
+      parameters:
+        - { name: municipalityId, in: path, required: true, schema: { type: string, example: balen } }
+      responses:
+        "200":
+          description: Straten van de gemeente, op naam
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/StreetResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Gemeente niet ingeladen (MUNICIPALITY_NOT_FOUND)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
