@@ -1311,7 +1311,9 @@ components:
         status:
           type: string
           enum: [SCORED, PENDING]
-          description: PENDING = de punten worden nog berekend
+          description: >
+            PENDING = de punten worden nog berekend (score-service even weg, of sinds 0.17.0: de
+            kaart van de buurt wordt nog ingeladen)
         distanceMeters:
           type: integer
           description: Afstand die meetelt (na het wegfilteren van onnauwkeurige punten en te snelle stukken)
@@ -1361,7 +1363,10 @@ components:
         track:
           type: array
           nullable: true
-          description: Het spoor als [lon, lat]-punten; enkel bij POST /walks en GET /walks/{walkId}
+          description: >
+            Het spoor als [lon, lat]-punten; enkel bij POST /walks en GET /walks/{walkId}. Sinds
+            0.17.0 ingekort zodra de punten berekend zijn (hoogstens 3 m afwijking): een rechte
+            straat heeft enkel begin en einde.
           items:
             type: array
             items: { type: number, format: double }

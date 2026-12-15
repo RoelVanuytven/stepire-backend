@@ -31,9 +31,14 @@ public class PendingWalkScorer {
       return;
     }
     for (Walk walk : walkRepository.findByStatus(WalkStatus.PENDING)) {
-      if (!walkScorer.tryScore(walk)) {
+      ScoreAttempt attempt = walkScorer.attempt(walk);
+      if (attempt == ScoreAttempt.UNAVAILABLE) {
         // De score-service is nog niet terug: de rest heeft ook geen zin.
         return;
+      }
+      if (attempt == ScoreAttempt.MAP_NOT_READY) {
+        // Deze buurt komt nog in de kaart; de andere wandelingen kunnen wel verder.
+        continue;
       }
       walkRepository.save(walk);
       log.info("Punten van wandeling {} alsnog berekend", walk.getWalkId());

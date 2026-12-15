@@ -5,7 +5,12 @@ import be.stepire.walkservice.dto.PointsBreakdownResponse;
 import be.stepire.walkservice.dto.ScoreWalkResponse;
 import be.stepire.walkservice.dto.WalkRequest;
 import be.stepire.walkservice.dto.WalkStreetResponse;
+import be.stepire.walkservice.service.TrackBuilder;
+import be.stepire.walkservice.service.TrackSimplifier;
+import be.stepire.walkservice.service.WalkCompactor;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,5 +48,15 @@ public final class TestWalks {
         96,
         List.of(new WalkStreetResponse("balen-olmen-kerkstraat", "Kerkstraat", 96, true, 100)),
         new PointsBreakdownResponse(38, 9, 49, 0, 0, 0, 0, 0));
+  }
+
+  /**
+   * De compactor zoals in de service (3 m speling, punten tot 25 m nauwkeurigheid).
+   *
+   * @return een compactor met een vaste klok
+   */
+  public static WalkCompactor compactor() {
+    return new WalkCompactor(
+        new TrackSimplifier(), new TrackBuilder(), Clock.fixed(START, ZoneOffset.UTC), 3, 25);
   }
 }

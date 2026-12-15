@@ -54,7 +54,7 @@ class WalkServiceUnitTest {
             new WalkValidator(),
             new WalkNamer(),
             new TrackBuilder(),
-            new WalkScorer(scoreClient, mapper, new DistanceCalculator()),
+            new WalkScorer(scoreClient, mapper, new DistanceCalculator(), TestWalks.compactor()),
             weatherClient,
             groupClient,
             Clock.fixed(TestWalks.START, ZoneOffset.UTC));
@@ -74,13 +74,16 @@ class WalkServiceUnitTest {
     ArgumentCaptor<Walk> saved = ArgumentCaptor.forClass(Walk.class);
     verify(repository).save(saved.capture());
     assertEquals("p1", saved.getValue().getPlayerId());
-    assertEquals(5, saved.getValue().getPoints().size());
+    // Na het scoren zuinig bewaard: geen ruwe punten meer, enkel het ingekorte spoor.
+    assertNull(saved.getValue().getPoints());
+    assertEquals(5, saved.getValue().getRawPointCount());
     assertEquals(WalkStatus.SCORED, saved.getValue().getStatus());
     assertEquals("Wandeling van 14 december", response.name());
     assertEquals(96, response.points());
     assertEquals("SCORED", response.status());
     assertEquals("NONE", response.weatherBonus());
-    assertEquals(5, response.track().size());
+    // Een rechte lijn: enkel begin en einde blijven over.
+    assertEquals(2, response.track().size());
     assertEquals(List.of(5.17, 51.17), response.track().getFirst());
   }
 

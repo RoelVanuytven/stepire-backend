@@ -30,6 +30,17 @@ stepire:
     weather-timeout: PT10S
     # Groepswandeling: aanwezigheid en groepsbonus vragen we aan de group-service.
     group-service-url: http://${GROUP_SERVICE_BASEURL:localhost:8087}
+    # Zuinig bewaren (sinds 0.17.0): na het scoren gaan de ruwe GPS-punten weg en wordt het spoor
+    # ingekort (Douglas-Peucker). Een rechte straat houdt enkel begin en einde over.
+    compact:
+      # Hoeveel het ingekorte spoor hoogstens van het echte mag afwijken.
+      tolerance-meters: 3
+      # Punten minder nauwkeurig dan dit tellen niet voor het spoor (zelfde grens als het scoren).
+      max-accuracy-meters: 25
+      # Oudere wandelingen inkorten: 2 minuten na het starten en daarna elke 6 uur.
+      job-enabled: ${WALK_COMPACT_ENABLED:true}
+      initial-delay: PT2M
+      delay: PT6H
 
 management:
   endpoints:
