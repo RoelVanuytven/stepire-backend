@@ -169,4 +169,31 @@ class MapControllerIT extends AbstractIT {
         .andExpect(jsonPath("$[0].ownerName").value(nullValue()));
     verifyNoInteractions(ownerClient);
   }
+
+  @Test
+  void testLoopsNeedAPlayerAndValidInput() throws Exception {
+    loadTestgem();
+
+    mockMvc
+        .perform(
+            get("/api/map/loops")
+                .header("X-Player-Id", "speler-1")
+                .param("lat", "51.15")
+                .param("lon", "5.03")
+                .param("km", "2"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isArray());
+    mockMvc
+        .perform(
+            get("/api/map/loops")
+                .header("X-Player-Id", "speler-1")
+                .param("lat", "51.15")
+                .param("lon", "5.03")
+                .param("km", "50"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    mockMvc
+        .perform(get("/api/map/loops").param("lat", "51.15").param("lon", "5.03"))
+        .andExpect(status().isUnauthorized());
+  }
 }

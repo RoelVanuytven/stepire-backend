@@ -7,9 +7,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** Vertaalt elke fout naar één vaste vorm ({@link ErrorResponse}). */
@@ -44,6 +46,28 @@ public class GlobalExceptionHandler {
         HttpStatus.BAD_REQUEST,
         "INVALID_BBOX",
         "De parameter " + ex.getParameterName() + " ontbreekt");
+  }
+
+  /**
+   * Een parameter is geen geldig getal (bv. {@code km=abc}).
+   *
+   * @param ex de fout van Spring
+   * @return 400
+   */
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+    return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", ex.getName() + ": geen geldig getal");
+  }
+
+  /**
+   * De header met de speler ontbreekt: het verzoek kwam niet langs de gateway.
+   *
+   * @param ex de fout van Spring
+   * @return 401
+   */
+  @ExceptionHandler(MissingRequestHeaderException.class)
+  public ResponseEntity<ErrorResponse> handleMissingHeader(MissingRequestHeaderException ex) {
+    return build(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Je bent niet ingelogd");
   }
 
   /**

@@ -92,4 +92,17 @@ public class InternalScoreController {
   public List<PlayerMonthTotal> monthTotals(@Valid @RequestBody MonthTotalsRequest request) {
     return monthTotalsService.totals(request);
   }
+
+  /**
+   * Welke van deze straten de speler al eens wandelde (map-service, lusplanner).
+   *
+   * @param playerId de speler
+   * @param request de straten
+   * @return de straten waar hij al punten haalde
+   */
+  @PostMapping("/players/{playerId}/known-streets")
+  public List<String> knownStreets(
+      @PathVariable String playerId, @Valid @RequestBody OwnersRequest request) {
+    return ownerQueryService.knownStreets(playerId, request.streetIds());
+  }
 }

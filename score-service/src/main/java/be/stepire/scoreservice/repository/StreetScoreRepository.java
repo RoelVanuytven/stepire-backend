@@ -2,6 +2,7 @@ package be.stepire.scoreservice.repository;
 
 import be.stepire.scoreservice.dto.PlayerTotal;
 import be.stepire.scoreservice.model.StreetScore;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -51,6 +52,19 @@ public interface StreetScoreRepository extends JpaRepository<StreetScore, Long> 
    * @param playerId de speler
    */
   void deleteByPlayerId(String playerId);
+
+  /**
+   * Welke van deze straten de speler al eens wandelde.
+   *
+   * @param playerId de speler
+   * @param streetIds de straten
+   * @return de straten waar hij punten heeft
+   */
+  @Query(
+      "select s.streetId from StreetScore s where s.playerId = :playerId"
+          + " and s.streetId in :streetIds")
+  List<String> findKnownStreetIds(
+      @Param("playerId") String playerId, @Param("streetIds") Collection<String> streetIds);
 
   /**
    * Alle spelers met punten (voor de nachtelijke taak).
