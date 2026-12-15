@@ -1,0 +1,55 @@
+name: Security
+
+# Geheimen en kwetsbare bibliotheken opsporen: bij elke pull request, op main en elke maandag.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secrets scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository (full history)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Zoekt wachtwoorden, tokens en sleutels in de code en in de geschiedenis.
+      # Vaste testwaarden staan in .gitleaks.toml.
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependencies:
+    name: Dependency scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      # Trivy leest de pom-bestanden; de bibliotheken komen uit de lokale Maven-cache (zonder die
+      # cache vraagt Trivy elke pom op bij Maven Central en krijgt het snel 429).
+      - name: Set up JDK 21 (Maven cache)
+        uses: actions/setup-java@v6
+        with:
+          java-version-file: .java-version
+          distribution: temurin
+          cache: maven
+
+      - name: Resolve all Maven dependencies
+        run: mvn -B -q dependency:resolve dependency:resolve-plugins > /dev/null
+
+      # Bekende kwetsbaarheden in de Maven-bibliotheken. Faalt enkel bij een CRITICAL-lek waarvoor
+      # al een oplossing bestaat; Dependabot houdt de versies bij.
+      - name: Trivy (filesystem)
+        run: >
+          docker run --rm -v "$PWD:/src:ro" -v "$HOME/.m2:/root/.m2:ro" aquasec/trivy:latest fs
+          --scanners vuln --offline-scan --severity CRITICAL --ignore-unfixed --exit-code 1 /src

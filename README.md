@@ -12,24 +12,31 @@ Groepsproject voor *Advanced Programming Topics & Mobile Development* (Thomas Mo
 
 ## Schema
 
-```text
-Flutter-app
-    |
-    v
-api-gateway :8083   (enige ingang: controleert het token en de snelheidsgrens, via Redis)
-    |
-    |-- /auth/**,
-    |   /players/me   --> auth-service    :8081 --> MySQL  (accounts, tokens, profiel)
-    |-- /map/**       --> map-service     :8082 --> MySQL  (straten, gemeenten) <-- Overpass (eenmalig)
-    |-- /walks/**     --> walk-service    :8084 --> MongoDB (GPS-sporen)
-    |                        `--> score-service :8085 --> MySQL (punten, eigenaars)
-    |-- /rankings/**  --> score-service          --> + Redis (rankings als sorted sets)
-    |-- /weather/**   --> weather-service :8086 --> Redis (cache) <-- LibreWXR, MET Norway (+ reserves)
-    `-- /groups/**    --> group-service   :8087 --> MySQL  (groepen, leden)
+```mermaid
+flowchart LR
+  app[Flutter-app] -->|HTTPS + JWT| gw[api-gateway :8083<br/>token + rate limiting]
+  gw -->|/auth, /players| auth[auth-service :8081]
+  gw -->|/map| map[map-service :8082]
+  gw -->|/walks| walk[walk-service :8084]
+  gw -->|/rankings, /notifications, /treasure| score[score-service :8085]
+  gw -->|/weather| weather[weather-service :8086]
+  gw -->|/groups, /group-walks| group[group-service :8087]
+  auth --> mysql[(MySQL)]
+  map --> mysql
+  score --> mysql
+  group --> mysql
+  walk --> mongo[(MongoDB)]
+  gw & score & weather --> redis[(Redis)]
+  walk -. punten .-> score
+  walk -. weerbonus .-> weather
+  walk -. groepsbonus .-> group
+  map -. eenmalig .-> osm[Overpass / OpenStreetMap]
+  weather -.-> wx[LibreWXR, OPERA, MET Norway, OpenWeatherMap]
 ```
 
 Monitoring: Prometheus haalt elke 15 seconden `/actuator/prometheus` op bij elke service; Grafana
-toont het in dashboards. Op de server draait alles in k3s (zie *Online* hieronder).
+toont het in dashboards. Op de server draait alles in k3s (zie *Online* hieronder). Meer uitleg
+(wie bezit welke gegevens, interne aanroepen, keuzes): [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Services
 
@@ -37,11 +44,11 @@ toont het in dashboards. Op de server draait alles in k3s (zie *Online* hieronde
 |---------|-------|----------|------|--------|
 | api-gateway | 8083 | – | Enige ingang, controleert tokens, routes naar de services | draait |
 | auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth), eigen profiel | draait |
-| map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel | draait |
+| map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel; lusplanner; gemeente downloaden (offline) | draait |
 | walk-service | 8084 | MongoDB | Wandelingen en GPS-sporen; eigen wandelingen beheren | draait |
-| score-service | 8085 | MySQL + Redis | Punten, eigenaar per straat, rankings (Redis) | draait |
+| score-service | 8085 | MySQL + Redis | Punten met puntenopbouw, eigenaar per straat, rankings (Redis), meldingen, 1%-regel en schild, schatkist | draait |
 | weather-service | 8086 | Redis (cache) | Weerbonus: regen (LibreWXR, reserve OPERA), vrieskou (MET Norway, reserve OpenWeatherMap) | draait |
-| group-service | 8087 | MySQL | Groepen: aanmaken, aanpassen, verwijderen, zoeken, aansluiten, verlaten | draait |
+| group-service | 8087 | MySQL | Groepen (CRUD, zoeken, aansluiten, verlaten), groepswandelingen met code en aanwezigheid, verenigingsranking | draait |
 
 Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 
@@ -57,6 +64,8 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | DELETE | `/players/me` | ja | Eigen account verwijderen |
 | GET | `/map/municipalities` | ja | Ingeladen gemeenten met hun deelgemeenten en middelpunt |
 | GET | `/map/streets?bbox=minLon,minLat,maxLon,maxLat` | ja | Straten in een gebied (hoogstens ±7 x 7 km), met naam en kleur van de eigenaar |
+| GET | `/map/municipalities/{municipalityId}/streets` | ja | Alle straten van één gemeente (Download mijn gemeente, offline) |
+| GET | `/map/loops?lat=&lon=&km=` | ja | Lusplanner: hoogstens 3 lussen rond een plaats, met verwachte punten |
 | POST | `/walks` | ja | Wandeling doorsturen; geeft punten en veroverde straten |
 | GET | `/walks?q=&sort=date\|points` | ja | Eigen wandelingen, zoeken op naam, sorteren |
 | GET | `/walks/{walkId}` | ja | Eén eigen wandeling met spoor |
@@ -64,6 +73,9 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | DELETE | `/walks/{walkId}` | ja | Wandeling verwijderen (punten blijven) |
 | GET | `/rankings/{level}/{areaId}?type=empire\|points&q=` | ja | Ranking van een straat, deelgemeente of gemeente (top 100), met titels |
 | GET | `/weather/bonus?lat=&lon=` | ja | Weerbonus van nu (regen of vrieskou: x1,5) |
+| GET | `/notifications` | ja | Jouw meldingen (straat verloren, schild, schatkist …), nieuwste eerst |
+| POST | `/notifications/read` | ja | Alle meldingen als gelezen markeren |
+| GET | `/treasure?lat=&lon=` | ja | Jouw schatkist van vandaag (1 per dag, +50) |
 | GET | `/groups?q=&mine=` | ja | Groepen zoeken op naam, of enkel de eigen groepen |
 | POST | `/groups` | ja | Groep aanmaken (jij wordt eigenaar en lid) |
 | GET | `/groups/{groupId}` | ja | Eén groep met haar leden |
@@ -71,6 +83,15 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | DELETE | `/groups/{groupId}` | ja | Groep verwijderen (enkel de eigenaar) |
 | POST | `/groups/{groupId}/join` | ja | Aansluiten bij een groep |
 | DELETE | `/groups/{groupId}/members/me` | ja | Een groep verlaten (niet voor de eigenaar) |
+| GET | `/groups/rankings?type=month\|empire` | ja | Ranking van de verenigingen (maandscore of kaartstand) |
+| POST | `/groups/{groupId}/walks` | ja | Groepswandeling starten: code van 6 tekens + link voor de QR-code |
+| POST | `/group-walks/join` | ja | Ik wandel mee: aansluiten met de code |
+| GET | `/group-walks/{groupWalkId}` | ja | Een groepswandeling: wie wandelt mee, wie is aanwezig |
+| POST | `/group-walks/{groupWalkId}/ping` | ja | Je plaats tijdens een groepswandeling (om de minuut) |
+| POST | `/group-walks/{groupWalkId}/end` | ja | Groepswandeling afsluiten (enkel wie ze startte) |
+
+Samen **33 endpoints via de gateway: 16 GET, 10 POST, 3 PUT, 4 DELETE** (opdracht: minstens 3 GET
+en 2 POST). Alle paden kunnen 429 geven (rate limiting).
 
 ### Hoe inloggen werkt
 
@@ -106,7 +127,8 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 3. Om de 5 m langs het spoor zoekt de score-service de dichtste straat (binnen 20 m).
 4. **Punten** per straat: 1 punt per 10 m; +25% als minstens 90% van de straat bewandeld is; de
    eerste keer in een straat dubbel; per dag hoogstens 2 x de lengte van de straat; regen of
-   vrieskou tijdens de wandeling x1,5 (zie de weerbonus).
+   vrieskou tijdens de wandeling x1,5 (zie de weerbonus); samen wandelen x1,2 tot x1,5 (zie
+   groepswandelingen).
 5. **Eigenaar** is wie de meeste punten heeft in de straat; bij een gelijke stand wie er eerst was.
 
 De regels staan in `score-service/src/main/resources/application.yml` (`stepire.score.rules`).
@@ -157,6 +179,53 @@ Radardata © LibreWXR (CC-BY-4.0) en EUMETNET OPERA; weerdata © MET Norway (CC-
    `X-RateLimit-Remaining`, `-Replenish-Rate`, `-Burst-Capacity` en `-Requested-Tokens`.
    `TooManyRequestsHandler` schrijft de fout; de grenzen staan in `api-gateway/.../application.yml`
    (`stepire.rate-limit`). Valt Redis uit, dan laat de gateway alles door.
+
+### Meldingen, 1%-regel, schild en schatkist
+
+1. **Puntenopbouw**: elke wandeling geeft per straat `breakdown` terug (basis, volledig +25%,
+   ontdekken x2, weer x1,5, groep, schatkist) en `coveragePercent` (hoeveel van de straat je
+   wandelde).
+2. **Meldingen** (score-service, tabel `game_event`): straat verloren, straten vervallen, schild
+   verdiend of gebruikt, schatkist gevonden. De tekst komt klaar om te tonen
+   (`GET /notifications`). Pushmeldingen via Firebase zijn niet gebouwd (vraagt een
+   Firebase-project).
+3. **1%-regel en schild**: elke nacht om 03:05 kijkt `DailyRulesJob` naar gisteren. Vanaf 500 m
+   in de straten is een dag actief. Wie niet actief was, verliest 1% van de punten in elke straat
+   (minstens 1), tenzij hij een schild heeft. 7 actieve dagen op rij = een schild voor één
+   inactieve dag. De stand staat in `/players/me` (`shield`).
+4. **Schatkist**: één per speler per dag, in een straat binnen 1 km waar je nog niet was. Wie
+   ze doorwandelt, krijgt +50 (`breakdown.treasurePoints`).
+
+### Groepswandelingen en verenigingen
+
+1. Een lid start een groepswandeling (`POST /groups/{id}/walks`) en krijgt een **code van 6
+   tekens** en een link (`stepire://groepswandeling/<code>`) voor de QR-code. Anderen sluiten aan
+   met *Ik wandel mee* (`POST /group-walks/join`) en worden zo ook lid van de groep.
+2. Tijdens de wandeling stuurt de app om de minuut de plaats door (`ping`). **Aanwezig** = minstens
+   15 minuten binnen 40 m van een andere deelnemer.
+3. Bij het bewaren vraagt de walk-service de **groepsbonus**: x1,2 (2 aanwezigen), x1,35 (3),
+   x1,5 (4 of meer). De score-service rekent die na de weerbonus. Een groepswandeling loopt na
+   6 uur vanzelf af.
+4. **Verenigingsranking** (`GET /groups/rankings`): *maand* = gemiddelde punten per deelnemer
+   deze maand; *kaartstand* = de straten van alle leden samen.
+
+### Hoe de lusplanner werkt
+
+`GET /map/loops?lat&lon&km` (map-service, eigen algoritme, geen externe routedienst):
+
+1. Het stratennet uit onze eigen databank wordt een graaf (`StreetGraph`).
+2. In 8 richtingen zoekt de planner een driehoek terug naar het vertrekpunt, telkens met
+   Dijkstra. Een weg die al gebruikt is, weegt 5 keer zwaarder, zodat de lus niet langs dezelfde
+   weg terugkeert.
+3. Elke lus krijgt een verwachte score met de gewone spelregels (nieuwe straten x2; daarvoor
+   vraagt de map-service aan de score-service welke straten je al kent). De beste 3 gaan terug.
+
+### Offline
+
+`GET /map/municipalities/{id}/streets` geeft in één keer alle straten van een gemeente met hun
+eigenaar. De app bewaart die op de gsm (*Download mijn gemeente*), zodat kaart en opnemen ook
+zonder netwerk werken. Een wandeling zonder netwerk wacht in de app en gaat later gewoon via
+`POST /walks`.
 
 Kaartgegevens © OpenStreetMap-bijdragers (ODbL).
 
@@ -213,6 +282,9 @@ Alle variabelen staan met uitleg in [`.env.example`](.env.example). Geheimen kom
 | `MAP_LOAD_ON_STARTUP` | map-service | true | Straten inladen via Overpass bij de start (zet op false zonder internet) |
 | `OVERPASS_SERVERS` | map-service | 3 publieke servers | Overpass-servers, gescheiden door komma's, in volgorde van proberen |
 | `REDIS_HOST`, `REDIS_PORT` | api-gateway, score-, weather-service | localhost, 6379 | Redis (snelheidsgrenzen, rankings, weercache) |
+| `WEATHER_SERVICE_BASEURL` | api-gateway, walk-service | localhost:8086 | Adres van de weather-service |
+| `GROUP_SERVICE_BASEURL` | api-gateway, auth-, walk-service | localhost:8087 | Adres van de group-service |
+| `OPENWEATHERMAP_API_KEY` | weather-service | leeg | Optionele gratis sleutel voor de reserve-temperatuurbron |
 | `CORS_ALLOWED_ORIGINS` | api-gateway | `http://localhost:*`, `http://127.0.0.1:*` | Webadressen die de gateway mogen aanroepen (web-versie van de app) |
 
 ## Commando's
@@ -225,6 +297,7 @@ Alle variabelen staan met uitleg in [`.env.example`](.env.example). Geheimen kom
 | Opmaak en regels controleren | `make lint` |
 | Code automatisch opmaken | `make format` |
 | Starten / stoppen | `make up` / `make down` |
+| End-to-end test (na `make up`) | `make e2e` |
 
 ## Structuur van een service
 
@@ -247,9 +320,15 @@ Regels: geen logica in controllers, nooit entities teruggeven, één klasse per 
 
 ## Testen
 
-- **Unit tests** (`*UnitTest`): logica zonder Spring of databank; draaien met `mvn test`.
+- **Unit tests** (`*UnitTest`): logica zonder Spring of databank; draaien met `make test`.
 - **Integratietests** (`*IT`): de hele service met een echte databank in een container
-  (Testcontainers); draaien met `mvn verify`.
+  (Testcontainers); draaien met `make verify`.
+- **End-to-end**: de hele stack via de gateway (twee spelers, wandeling, groep, groepswandeling,
+  rate limiting): [`e2e/`](e2e/README.md), `make e2e`, en in de CI.
+- **Testdekking**: JaCoCo; na `make verify` staat per service een rapport in
+  `target/site/jacoco/index.html`.
+- **Online**: de rooktest [`deploy/smoke-test.py`](deploy/smoke-test.py) op de server (zie
+  [`deploy/README.md`](deploy/README.md)).
 
 ## CI/CD
 
@@ -258,6 +337,16 @@ naar `main`: lint, bouwen, alle tests en een Docker-image per service. Op `main`
 naar Docker Hub (secrets `DOCKER_USER` en `DOCKER_PASSWORD`).
 De images worden voor **amd64 en arm64** gebouwd (buildx), zodat ze zowel op een gewone pc als op
 de ARM-server draaien.
+
+| Job | Wat |
+|-----|-----|
+| Lint, build and test all services | Checkstyle, Spotless, contract (redocly), unit- en integratietests, JaCoCo |
+| End-to-end (Docker Compose) | hele stack starten en [`e2e/e2e_test.py`](e2e/e2e_test.py) draaien |
+| Kubernetes manifests | kustomize, kubeconform, promtool, dashboards, `bash -n` op de scripts |
+| Container per service | image per service (amd64 + arm64), op `main` naar Docker Hub |
+| Security ([`security.yml`](.github/workflows/security.yml)) | gitleaks (geheimen) en Trivy (kwetsbare bibliotheken), ook elke maandag |
+
+Dependabot houdt Maven, GitHub Actions en Docker-images bij (één pull request per week per soort).
 
 ## Online (Oracle Cloud Always Free)
 
@@ -273,6 +362,14 @@ staat in [`deploy/`](deploy/README.md) en [`deploy/k8s/`](deploy/k8s/README.md).
 | API (gateway, NodePort 30083) | `https://152-70-59-254.sslip.io/...` |
 | Grafana (NodePort 30300, met login) | `https://152-70-59-254.sslip.io/grafana/` |
 | Prometheus, services, databanken | enkel binnen de cluster (ClusterIP) |
+| Testversie van de app (Android) | [stepire-test.apk](https://github.com/RoelVanuytven/stepire-app/releases/download/test-apk/stepire-test.apk), praat met deze server |
+
+- **Grafana**: log in met gebruiker `admin` (wachtwoord enkel bij het team), start op het
+  dashboard *Stepire – Overzicht*.
+- **Rooktest** (alles online testen zonder account): zie [`deploy/README.md`](deploy/README.md).
+- **Demodata** voor een demo (nep-spelers, wandelingen, groepen):
+  `sudo python3 deploy/demo-data.py --email <account> --street <straat>` op de server;
+  `--remove` ruimt alles weer op.
 
 ### Hoe monitoring werkt
 
@@ -297,6 +394,18 @@ Allemaal klaar (+75%):
 | 2.2.2 ClusterIP en NodePort | NodePort voor de gateway en Grafana (achter Caddy), ClusterIP voor al de rest |
 | 2.3 Eigen auth-service | JWT in plaats van GCP OAuth2 |
 | 2.5 Rate limiting | `RequestRateLimiter` met Redis, per speler en per IP-adres, 429 in de vaste foutvorm |
+
+Eigen inbreng (2.6): 7 services in plaats van 3; MongoDB én MySQL én Redis; weerbonus met vier
+open bronnen; lusplanner met een eigen algoritme; groepswandelingen met aanwezigheidscontrole;
+end-to-end test en beveiligingsscans in de CI; JaCoCo; volledig gratis online (Oracle Always
+Free, sslip.io, Let's Encrypt).
+
+## AI-gebruik
+
+Hoe we agentic AI (Claude) gebruikt hebben, met werkwijze, voorbeelden, controles en grenzen:
+[`docs/Stepire-AI-gebruik.docx`](docs/Stepire-AI-gebruik.docx). AI-agents vinden hun afspraken in
+[AGENTS.md](AGENTS.md); de agent readiness van deze repo is gemeten met
+`npx @kodus/agent-readiness . --no-web`.
 
 ## Meewerken
 
