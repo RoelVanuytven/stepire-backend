@@ -2,6 +2,7 @@ package be.stepire.apigateway;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.context.annotation.Import;
@@ -13,12 +14,14 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 /**
  * Basis voor de integratietests van de gateway: de echte gateway op een vrije poort, een echte
  * Redis (snelheidsgrenzen) en één nagemaakte service ({@link DownstreamStub}) achter alle routes.
- * Elke test begint met een lege Redis, dus met volle "emmers".
+ * De beheerpoort (normaal 9083) krijgt ook een vrije poort. Elke test begint met een lege Redis,
+ * dus met volle "emmers".
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "stepire.jwt.secret=" + TestTokens.SECRET)
+    properties = {"stepire.jwt.secret=" + TestTokens.SECRET, "management.server.port=0"})
 @AutoConfigureWebTestClient
+@AutoConfigureMetrics
 @Import(TestcontainersConfiguration.class)
 abstract class AbstractGatewayIT {
 
