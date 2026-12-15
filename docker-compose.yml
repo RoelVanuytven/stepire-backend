@@ -84,6 +84,7 @@ services:
     environment:
       MONGO_URI: mongodb://mongo-walks:27017/stepire_walks
       SCORE_SERVICE_BASEURL: score-service:8085
+      WEATHER_SERVICE_BASEURL: weather-service:8086
 
   # Punten en eigenaars van straten. Eigen databank (stepire_score) in dezelfde MySQL-server.
   score-service:

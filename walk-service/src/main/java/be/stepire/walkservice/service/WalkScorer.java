@@ -42,7 +42,8 @@ public class WalkScorer {
                   walk.getPlayerId(),
                   walk.getStartedAt(),
                   walk.getEndedAt(),
-                  walkMapper.toRequests(walk.getPoints())));
+                  walkMapper.toRequests(walk.getPoints()),
+                  walk.getWeatherBonus()));
       walk.setStatus(WalkStatus.SCORED);
       walk.setDistanceMeters(result.distanceMeters());
       walk.setTotalPoints(result.points());

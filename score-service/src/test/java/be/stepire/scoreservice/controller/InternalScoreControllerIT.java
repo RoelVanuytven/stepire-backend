@@ -38,9 +38,19 @@ class InternalScoreControllerIT extends AbstractIT {
 
   private ResultActions score(String walkId, String player, List<GpsPoint> points)
       throws Exception {
+    return score(walkId, player, points, null);
+  }
+
+  private ResultActions score(
+      String walkId, String player, List<GpsPoint> points, String weatherBonus) throws Exception {
     ScoreWalkRequest request =
         new ScoreWalkRequest(
-            walkId, player, points.getFirst().time(), points.getLast().time(), points);
+            walkId,
+            player,
+            points.getFirst().time(),
+            points.getLast().time(),
+            points,
+            weatherBonus);
     return mockMvc.perform(
         post("/api/internal/scores/walks")
             .contentType(MediaType.APPLICATION_JSON)
@@ -63,6 +73,14 @@ class InternalScoreControllerIT extends AbstractIT {
         .andExpect(jsonPath("$.streets[0].name").value("Kerkstraat"))
         .andExpect(jsonPath("$.streets[0].conquered").value(true));
     assertEquals(A, ownerRepository.findById("dorp-kerkstraat").orElseThrow().getPlayerId());
+  }
+
+  @Test
+  void testRainBonusMultipliesThePoints() throws Exception {
+    // 50 punten x 1,5 (regen) = 75.
+    score("regen-1", A, TestStreets.kerkstraat(TestStreets.MONDAY), "RAIN")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.points").value(75));
   }
 
   @Test

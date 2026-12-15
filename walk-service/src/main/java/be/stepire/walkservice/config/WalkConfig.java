@@ -9,7 +9,9 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.client.RestClient;
 
-/** Zet de instellingen, de geplande taak en de HTTP-client naar de score-service klaar. */
+/**
+ * Zet de instellingen, de geplande taak en de HTTP-clients naar de score- en weather-service klaar.
+ */
 @Configuration
 @EnableScheduling
 @EnableConfigurationProperties(WalkProperties.class)
@@ -24,12 +26,24 @@ public class WalkConfig {
    */
   @Bean
   public RestClient scoreRestClient(WalkProperties properties) {
+    return client(properties.scoreServiceUrl(), properties.scoreTimeout());
+  }
+
+  /**
+   * HTTP-client naar de weather-service (weerbonus van een wandeling).
+   *
+   * @param properties instellingen met het adres en de wachttijd
+   * @return de client
+   */
+  @Bean
+  public RestClient weatherRestClient(WalkProperties properties) {
+    return client(properties.weatherServiceUrl(), properties.weatherTimeout());
+  }
+
+  private RestClient client(String baseUrl, Duration timeout) {
     HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
-    factory.setReadTimeout(properties.scoreTimeout());
-    return RestClient.builder()
-        .requestFactory(factory)
-        .baseUrl(properties.scoreServiceUrl())
-        .build();
+    factory.setReadTimeout(timeout);
+    return RestClient.builder().requestFactory(factory).baseUrl(baseUrl).build();
   }
 }

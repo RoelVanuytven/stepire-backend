@@ -45,6 +45,7 @@ stepire:
       sample-meters: 5              # om de 5 m langs het spoor kijken welke straat het is
       bucket-meters: 10             # een straat in stukjes van 10 m voor "volledig bewandeld"
       time-zone: Europe/Brussels    # wat "per dag" betekent
+      weather-multiplier: 1.5       # regen of vrieskou (weather-service): x1,5
 
 management:
   endpoints:

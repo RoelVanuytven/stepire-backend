@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
  *   <li>Per dag telt hoogstens 2 x de lengte van de straat (2 doortochten).
  *   <li>Minstens 90% van de straat bewandeld: 25% extra.
  *   <li>De eerste keer ooit in deze straat: dubbel.
+ *   <li>Regen of vrieskou tijdens de wandeling (weerbonus): x1,5.
  * </ul>
  */
 @Component
@@ -29,10 +30,16 @@ public class PointsCalculator {
    * @param coverage deel van de straat dat bewandeld is (0 tot 1)
    * @param firstTime true als de speler hier nog nooit punten haalde
    * @param metersToday meters die vandaag al punten opleverden in deze straat
+   * @param weatherMultiplier vermenigvuldiging van de weerbonus (1 zonder bonus)
    * @return de punten en de meters die meetelden
    */
   public StreetPoints calculate(
-      double walkedMeters, int lengthMeters, double coverage, boolean firstTime, int metersToday) {
+      double walkedMeters,
+      int lengthMeters,
+      double coverage,
+      boolean firstTime,
+      int metersToday,
+      double weatherMultiplier) {
     double budget = Math.max(0, (double) rules.dailyPasses() * lengthMeters - metersToday);
     double counted = Math.min(walkedMeters, budget);
     int base = (int) Math.floor(counted / rules.metersPerPoint());
@@ -46,6 +53,7 @@ public class PointsCalculator {
     if (firstTime) {
       value *= rules.firstTimeMultiplier();
     }
+    value *= weatherMultiplier;
     return new StreetPoints((int) Math.floor(value), (int) Math.round(counted));
   }
 }

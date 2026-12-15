@@ -95,7 +95,12 @@ public class ScoreWriter {
     int metersToday = score != null && day.equals(score.getPassDate()) ? score.getMetersToday() : 0;
     StreetPoints points =
         pointsCalculator.calculate(
-            walk.walkedMeters(), length, walk.coverage(), firstTime, metersToday);
+            walk.walkedMeters(),
+            length,
+            walk.coverage(),
+            firstTime,
+            metersToday,
+            rules.multiplierFor(request.weatherBonus()));
     if (points.points() == 0) {
       return Optional.empty();
     }

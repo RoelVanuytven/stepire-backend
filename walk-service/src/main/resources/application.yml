@@ -24,6 +24,10 @@ stepire:
     # Hoe vaak we wandelingen zonder punten (PENDING) opnieuw laten berekenen.
     retry-delay: PT1M
     retry-enabled: ${WALK_RETRY_ENABLED:true}
+    # De weerbonus (regen of vrieskou) vragen we bij het bewaren aan de weather-service. Antwoordt
+    # die niet binnen de tijd, dan is de bonus NONE: de wandeling gaat altijd door.
+    weather-service-url: http://${WEATHER_SERVICE_BASEURL:localhost:8086}
+    weather-timeout: PT10S
 
 management:
   endpoints:

@@ -1,7 +1,11 @@
 package be.stepire.walkservice;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
 import be.stepire.walkservice.repository.WalkRepository;
 import be.stepire.walkservice.service.ScoreClient;
+import be.stepire.walkservice.service.WeatherClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,8 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Basis voor alle integratietests: de hele service met een echte MongoDB in een container. De
- * score-service is nagemaakt en de geplande taak staat uit. Elke test begint met een lege
- * collectie.
+ * score-service en de weather-service zijn nagemaakt (standaard geen weerbonus) en de geplande taak
+ * staat uit. Elke test begint met een lege collectie.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -32,9 +36,11 @@ public abstract class AbstractIT {
   @Autowired protected WalkRepository walkRepository;
 
   @MockitoBean protected ScoreClient scoreClient;
+  @MockitoBean protected WeatherClient weatherClient;
 
   @BeforeEach
   void emptyDatabase() {
     walkRepository.deleteAll();
+    when(weatherClient.bonusFor(any(), any(), any())).thenReturn(WeatherClient.NONE);
   }
 }

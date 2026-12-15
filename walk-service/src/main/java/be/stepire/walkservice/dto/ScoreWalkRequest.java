@@ -11,10 +11,12 @@ import java.util.List;
  * @param startedAt begin van de wandeling
  * @param endedAt einde van de wandeling
  * @param points de ruwe GPS-punten
+ * @param weatherBonus NONE, RAIN of FROST; de score-service rekent er de vermenigvuldiging mee
  */
 public record ScoreWalkRequest(
     String walkId,
     String playerId,
     Instant startedAt,
     Instant endedAt,
-    List<GpsPointRequest> points) {}
+    List<GpsPointRequest> points,
+    String weatherBonus) {}
