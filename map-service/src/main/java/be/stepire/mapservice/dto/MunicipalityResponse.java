@@ -11,6 +11,8 @@ import java.util.List;
  * @param districts de deelgemeenten, op naam
  * @param totalLengthMeters totale lengte van alle straten van de gemeente (sinds 0.7.0)
  * @param provinceId provincie (slug, bv. antwerpen)
+ * @param loaded true als de straten ingeladen zijn; false = staat nog in de wachtrij (sinds 0.17.0)
+ * @param bounds kader rond de gemeente als [minLon, minLat, maxLon, maxLat], of null (sinds 0.17.0)
  */
 public record MunicipalityResponse(
     String municipalityId,
@@ -18,4 +20,6 @@ public record MunicipalityResponse(
     List<Double> center,
     List<DistrictResponse> districts,
     long totalLengthMeters,
-    String provinceId) {}
+    String provinceId,
+    boolean loaded,
+    List<Double> bounds) {}

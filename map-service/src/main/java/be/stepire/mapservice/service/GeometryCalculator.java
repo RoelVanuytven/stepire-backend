@@ -11,6 +11,9 @@ public class GeometryCalculator {
 
   private static final double EARTH_RADIUS_METERS = 6_371_000;
 
+  /** Meter per graad breedte (gemiddeld). */
+  private static final double METERS_PER_DEGREE_LAT = 111_195;
+
   /**
    * Lengte van een lijn in meter (haversine-formule: houdt rekening met de bolling van de aarde).
    *
@@ -87,6 +90,65 @@ public class GeometryCalculator {
       }
     }
     return inside;
+  }
+
+  /**
+   * Het punt halverwege een lijn, gemeten langs de lijn (niet het middelste hoekpunt).
+   *
+   * <p>Beslist sinds 0.17.0 bij welke gemeente een weg hoort: een weg die over de grens loopt,
+   * hoort bij de gemeente waar zijn midden ligt.
+   *
+   * @param line de punten van de lijn (minstens één)
+   * @return het punt halverwege
+   */
+  public GeoPoint halfwayPoint(List<GeoPoint> line) {
+    double half = lengthMeters(line) / 2;
+    double walked = 0;
+    for (int i = 1; i < line.size(); i++) {
+      GeoPoint a = line.get(i - 1);
+      GeoPoint b = line.get(i);
+      double piece = distanceMeters(a, b);
+      if (piece > 0 && walked + piece >= half) {
+        double t = (half - walked) / piece;
+        return new GeoPoint(a.lon() + t * (b.lon() - a.lon()), a.lat() + t * (b.lat() - a.lat()));
+      }
+      walked += piece;
+    }
+    return line.getFirst();
+  }
+
+  /**
+   * Kortste afstand van een punt tot een reeks lijnen (bv. een gemeentegrens), in meter.
+   *
+   * <p>Rekent in een vlak rond het punt; op de afstanden waar het om gaat (enkele meters tot
+   * kilometers) is dat nauwkeurig genoeg.
+   *
+   * @param lines de lijnen
+   * @param point het punt
+   * @return de afstand, of {@link Double#MAX_VALUE} zonder lijnen
+   */
+  public double distanceToLinesMeters(List<List<GeoPoint>> lines, GeoPoint point) {
+    double metersPerLon = METERS_PER_DEGREE_LAT * Math.cos(Math.toRadians(point.lat()));
+    double best = Double.MAX_VALUE;
+    for (List<GeoPoint> line : lines) {
+      for (int i = 1; i < line.size(); i++) {
+        double ax = (line.get(i - 1).lon() - point.lon()) * metersPerLon;
+        double ay = (line.get(i - 1).lat() - point.lat()) * METERS_PER_DEGREE_LAT;
+        double bx = (line.get(i).lon() - point.lon()) * metersPerLon;
+        double by = (line.get(i).lat() - point.lat()) * METERS_PER_DEGREE_LAT;
+        best = Math.min(best, distanceToOrigin(ax, ay, bx, by));
+      }
+    }
+    return best;
+  }
+
+  /** Afstand van (0, 0) tot het lijnstuk a-b. */
+  private double distanceToOrigin(double ax, double ay, double bx, double by) {
+    double dx = bx - ax;
+    double dy = by - ay;
+    double lengthSquared = dx * dx + dy * dy;
+    double t = lengthSquared == 0 ? 0 : Math.clamp(-(ax * dx + ay * dy) / lengthSquared, 0, 1);
+    return Math.hypot(ax + t * dx, ay + t * dy);
   }
 
   private boolean crossesEastwardRay(GeoPoint a, GeoPoint b, GeoPoint point) {

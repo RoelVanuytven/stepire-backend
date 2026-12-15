@@ -1,11 +1,16 @@
 package be.stepire.mapservice.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import be.stepire.mapservice.dto.GeoBounds;
 import be.stepire.mapservice.dto.MunicipalityResponse;
 import be.stepire.mapservice.dto.OwnerInfo;
 import be.stepire.mapservice.dto.StreetResponse;
@@ -21,6 +26,7 @@ import be.stepire.mapservice.repository.StoryDateRepository;
 import be.stepire.mapservice.repository.StreetRepository;
 import be.stepire.mapservice.repository.StreetStoryRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +45,7 @@ class MapServiceUnitTest {
   @Mock private OwnerClient ownerClient;
   @Mock private StreetStoryRepository storyRepository;
   @Mock private StoryDateRepository dateRepository;
+  @Mock private MapCoverage mapCoverage;
 
   private MapService mapService;
 
@@ -55,13 +62,14 @@ class MapServiceUnitTest {
             ownerClient,
             new GoldenStreetChecker(Clock.systemUTC(), 0),
             new StreetAnniversaries(
-                storyRepository, dateRepository, new StoryCalendar(), Clock.systemUTC()));
+                storyRepository, dateRepository, new StoryCalendar(), Clock.systemUTC()),
+            mapCoverage);
   }
 
   @Test
   void testGetMunicipalitiesGroupsDistrictsPerMunicipality() {
     // Arrange
-    when(municipalityRepository.findByLoadedAtIsNotNullOrderByNameAsc())
+    when(municipalityRepository.findAllByOrderByNameAsc())
         .thenReturn(List.of(municipality("balen", "Balen"), municipality("mol", "Mol")));
     when(districtRepository.findAllByOrderByNameAsc())
         .thenReturn(
@@ -84,11 +92,52 @@ class MapServiceUnitTest {
 
   @Test
   void testGetMunicipalitiesWithoutDistrictsGivesEmptyList() {
-    when(municipalityRepository.findByLoadedAtIsNotNullOrderByNameAsc())
+    when(municipalityRepository.findAllByOrderByNameAsc())
         .thenReturn(List.of(municipality("geel", "Geel")));
     when(districtRepository.findAllByOrderByNameAsc()).thenReturn(List.of());
 
     assertEquals(List.of(), mapService.getMunicipalities().getFirst().districts());
+  }
+
+  @Test
+  void testGetMunicipalitiesShowsWaitingMunicipalityWithBoundsAsNotLoaded() {
+    Municipality waiting = municipality("dessel", "Dessel");
+    waiting.setLoadedAt(null);
+    waiting.setMinLon(5.0);
+    waiting.setMinLat(51.2);
+    waiting.setMaxLon(5.2);
+    waiting.setMaxLat(51.3);
+    Municipality unknown = municipality("leeg", "Leeg");
+    unknown.setLoadedAt(null);
+    when(municipalityRepository.findAllByOrderByNameAsc())
+        .thenReturn(List.of(municipality("balen", "Balen"), waiting, unknown));
+    when(districtRepository.findAllByOrderByNameAsc()).thenReturn(List.of());
+
+    List<MunicipalityResponse> result = mapService.getMunicipalities();
+
+    assertEquals(2, result.size());
+    assertTrue(result.getFirst().loaded());
+    assertFalse(result.get(1).loaded());
+    assertEquals(List.of(5.0, 51.2, 5.2, 51.3), result.get(1).bounds());
+    assertEquals(0, result.get(1).totalLengthMeters());
+  }
+
+  @Test
+  void testGetMunicipalitiesUsesStoredLengthWithoutSumming() {
+    Municipality balen = municipality("balen", "Balen");
+    balen.setTotalLengthMeters(123_456L);
+    when(municipalityRepository.findAllByOrderByNameAsc()).thenReturn(List.of(balen));
+    when(districtRepository.findAllByOrderByNameAsc()).thenReturn(List.of());
+
+    assertEquals(123_456L, mapService.getMunicipalities().getFirst().totalLengthMeters());
+    verify(streetRepository, never()).sumLengthPerMunicipality();
+  }
+
+  @Test
+  void testIsCompleteAsksCoverageForTheParsedArea() {
+    when(mapCoverage.isComplete(new GeoBounds(5.0, 51.1, 5.05, 51.15))).thenReturn(false);
+
+    assertFalse(mapService.isComplete("5.0,51.1,5.05,51.15"));
   }
 
   @Test
@@ -159,7 +208,13 @@ class MapServiceUnitTest {
   }
 
   private Municipality municipality(String id, String name) {
-    return Municipality.builder().id(id).name(name).centerLon(5.1).centerLat(51.2).build();
+    return Municipality.builder()
+        .id(id)
+        .name(name)
+        .centerLon(5.1)
+        .centerLat(51.2)
+        .loadedAt(Instant.parse("2026-12-15T00:00:00Z"))
+        .build();
   }
 
   private District district(String id, String municipalityId, String name) {

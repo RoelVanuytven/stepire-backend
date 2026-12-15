@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.16.0
+  version: 0.17.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -128,10 +128,12 @@ paths:
   /map/municipalities:
     get:
       tags: [map]
-      summary: Ingeladen gemeenten met hun deelgemeenten
+      summary: Alle Belgische gemeenten met hun deelgemeenten
       description: >
-        Enkel gemeenten waarvan de straten al ingeladen zijn. Vlak na de eerste start van de
-        map-service kan de lijst dus nog leeg of onvolledig zijn.
+        Sinds 0.17.0 alle Belgische gemeenten. Wie nog in de wachtrij staat om ingeladen te
+        worden, heeft `loaded: false`, geen deelgemeenten en lengte 0. De map-service laadt de
+        gemeenten één voor één in (het thuisgebied eerst, waar gespeeld wordt voorrang); vlak na de
+        eerste start kan de lijst nog onvolledig zijn.
       responses:
         "200":
           description: Gemeenten, op naam
@@ -196,6 +198,13 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/StreetResponse" }
+          headers:
+            X-Map-Complete:
+              description: >
+                Sinds 0.17.0. `false` als er in het gebied nog een gemeente in de wachtrij staat
+                (haar straten ontbreken nog); die gemeente gaat dan vooraan in de rij. Een wandeling
+                daar wordt pas gescoord als de kaart er is (status PENDING).
+              schema: { type: boolean, example: true }
         "400":
           description: >
             bbox ontbreekt of is geen geldige rechthoek (INVALID_BBOX), of het gebied is te groot
@@ -1097,6 +1106,18 @@ components:
         municipalityId: { type: string, example: balen }
         name: { type: string, example: Balen }
         provinceId: { type: string, nullable: true, description: "Provincie (sinds 0.12.0)", example: antwerpen }
+        loaded:
+          type: boolean
+          description: "Sinds 0.17.0: true als de straten ingeladen zijn; false = staat nog in de wachtrij"
+          example: true
+        bounds:
+          type: array
+          nullable: true
+          description: "Sinds 0.17.0: kader rond de gemeente als [minLon, minLat, maxLon, maxLat]"
+          items: { type: number, format: double }
+          minItems: 4
+          maxItems: 4
+          example: [5.11, 51.12, 5.27, 51.22]
         center:
           type: array
           description: Midden van de gemeente als [lon, lat]; de app kan ernaartoe springen

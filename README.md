@@ -44,7 +44,7 @@ toont het in dashboards. Op de server draait alles in k3s (zie *Online* hieronde
 |---------|-------|----------|------|--------|
 | api-gateway | 8083 | – | Enige ingang, controleert tokens, routes naar de services | draait |
 | auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth), eigen profiel, spelersnaam melden | draait |
-| map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel; lusplanner; gemeente downloaden (offline); straatverhalen en jarige straten (OpenStreetMap, Wikidata, Wikipedia) | draait |
+| map-service | 8082 | MySQL | Straten en deelgemeenten van heel België (wachtrij per gemeente, thuisgebied Balen, Mol en Geel eerst); lusplanner; gemeente downloaden (offline); straatverhalen en jarige straten (OpenStreetMap, Wikidata, Wikipedia) | draait |
 | walk-service | 8084 | MongoDB | Wandelingen en GPS-sporen; eigen wandelingen beheren | draait |
 | score-service | 8085 | MySQL + Redis | Punten met puntenopbouw, eigenaar per straat, rankings (Redis), meldingen (ook als push via Firebase), 1%-regel en schild, schatkist, badges, gouden en jarige straten | draait |
 | weather-service | 8086 | Redis (cache) | Weerbonus: regen (LibreWXR, reserve OPERA), vrieskou (MET Norway, reserve OpenWeatherMap); radarbeeld voor de kaart | draait |

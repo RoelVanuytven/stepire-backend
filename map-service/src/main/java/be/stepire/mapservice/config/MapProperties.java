@@ -12,14 +12,24 @@ import org.springframework.validation.annotation.Validated;
  * Instellingen van de map-service ({@code stepire.map.*}).
  *
  * @param loadOnStartup straten inladen zodra de service draait (uit in de tests)
+ * @param catalogEnabled de lijst van alle Belgische gemeenten ophalen en ze één voor één inladen
+ *     (sinds 0.17.0; uit = enkel de gemeenten hieronder)
  * @param overpassTimeout hoe lang we op één Overpass-server wachten
- * @param overpassServers adressen van de Overpass-servers, in de volgorde waarin we ze proberen
- * @param municipalities de gemeenten van het speelgebied
+ * @param overpassServers adressen van de Overpass-servers; elke vraag begint bij de volgende
+ * @param municipalities het thuisgebied: deze gemeenten komen eerst, daarna de rest van België in
+ *     ringen eromheen
  */
 @Validated
 @ConfigurationProperties(prefix = "stepire.map")
 public record MapProperties(
     boolean loadOnStartup,
+    boolean catalogEnabled,
     @NotNull Duration overpassTimeout,
     @NotEmpty List<String> overpassServers,
-    @NotEmpty @Valid List<MunicipalitySeed> municipalities) {}
+    @Valid List<MunicipalitySeed> municipalities) {
+
+  /** Zonder thuisgebied: een lege lijst in plaats van null. */
+  public MapProperties {
+    municipalities = municipalities == null ? List.of() : List.copyOf(municipalities);
+  }
+}
