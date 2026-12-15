@@ -26,7 +26,11 @@ import lombok.Setter;
 @Table(
     name = "street_score",
     uniqueConstraints = @UniqueConstraint(columnNames = {"player_id", "street_id"}),
-    indexes = @Index(name = "idx_street_score_street", columnList = "street_id"))
+    indexes = {
+      @Index(name = "idx_street_score_street", columnList = "street_id"),
+      @Index(name = "idx_street_score_district", columnList = "district_id"),
+      @Index(name = "idx_street_score_municipality", columnList = "municipality_id")
+    })
 @Getter
 @Setter
 @Builder
@@ -46,6 +50,14 @@ public class StreetScore {
   /** De straat (sleutel uit de map-service). */
   @Column(name = "street_id", nullable = false, length = 200)
   private String streetId;
+
+  /** De deelgemeente van de straat (sleutel uit de map-service); voor de rankings. */
+  @Column(name = "district_id", length = 100)
+  private String districtId;
+
+  /** De gemeente van de straat (sleutel uit de map-service); voor de rankings. */
+  @Column(name = "municipality_id", length = 100)
+  private String municipalityId;
 
   /** Lengte van de straat in meter, overgenomen van de map-service. */
   @Column(name = "length_meters", nullable = false)

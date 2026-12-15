@@ -53,6 +53,13 @@ spring:
                 - Path=/walks/**, /walks
               filters:
                 - RewritePath=/walks(?<segment>/?.*), /api/walks$\{segment}
+            # /rankings/** -> /api/rankings/** op de score-service (rankings uit Redis). Token verplicht.
+            - id: score-service-rankings
+              uri: http://${SCORE_SERVICE_BASEURL:localhost:8085}
+              predicates:
+                - Path=/rankings/**
+              filters:
+                - RewritePath=/rankings/(?<segment>.*), /api/rankings/$\{segment}
             # /api/internal/** heeft bewust GEEN route: die endpoints zijn enkel voor de services
             # onderling en mogen van buitenaf nooit bereikbaar zijn.
 

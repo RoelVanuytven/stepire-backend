@@ -1,17 +1,24 @@
 package be.stepire.scoreservice.service;
 
+import be.stepire.scoreservice.dto.RankingArea;
+import be.stepire.scoreservice.dto.RankingsChangedEvent;
+import be.stepire.scoreservice.dto.StreetArea;
 import be.stepire.scoreservice.model.StreetScore;
 import be.stepire.scoreservice.repository.ScoredWalkRepository;
 import be.stepire.scoreservice.repository.StreetScoreRepository;
 import java.time.Clock;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Wist alle punten van een speler (zijn account is verwijderd). De straten die hij bezat, gaan naar
- * de speler met de meeste punten na hem, of worden weer vrij.
+ * de speler met de meeste punten na hem, of worden weer vrij. De rankings van al zijn gebieden
+ * worden daarna opnieuw opgebouwd.
  */
 @Service
 @RequiredArgsConstructor
@@ -21,6 +28,7 @@ public class PlayerScoreService {
   private final ScoredWalkRepository scoredWalkRepository;
   private final OwnershipService ownershipService;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
   /**
    * Wist alles van een speler en berekent de eigenaars van zijn straten opnieuw.
@@ -33,8 +41,19 @@ public class PlayerScoreService {
     scoreRepository.deleteByPlayerId(playerId);
     scoredWalkRepository.deleteByPlayerId(playerId);
     scoreRepository.flush();
+    Set<RankingArea> changedAreas = new LinkedHashSet<>();
     for (StreetScore score : scores) {
-      ownershipService.recompute(score.getStreetId(), score.getLengthMeters(), clock.instant());
+      StreetArea street =
+          new StreetArea(
+              score.getStreetId(),
+              score.getDistrictId(),
+              score.getMunicipalityId(),
+              score.getLengthMeters());
+      ownershipService.recompute(street, clock.instant());
+      changedAreas.addAll(street.rankingAreas());
+    }
+    if (!changedAreas.isEmpty()) {
+      events.publishEvent(new RankingsChangedEvent(changedAreas));
     }
   }
 }

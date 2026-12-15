@@ -10,6 +10,12 @@ spring:
     hibernate:
       ddl-auto: update
     open-in-view: false
+  # Rankings: per gebied een sorted set in Redis (zie RankingIndexer).
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
 
 server:
   port: 8085
@@ -20,6 +26,11 @@ stepire:
     map-service-url: http://${MAP_SERVICE_BASEURL:localhost:8082}
     auth-service-url: http://${AUTH_SERVICE_BASEURL:localhost:8081}
     timeout: PT10S
+    # Rankings in Redis: hoeveel spelers we tonen en hoe lang een ranking hoogstens blijft staan
+    # voor ze opnieuw uit MySQL opgebouwd wordt (na elke wandeling gebeurt dat meteen).
+    rankings:
+      max-entries: 100
+      time-to-live: PT1H
     # De spelregels. Aanpassen kan hier, zonder de code te wijzigen.
     rules:
       meters-per-point: 10          # 1 punt per 10 meter

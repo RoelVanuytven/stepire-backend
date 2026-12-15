@@ -1,5 +1,6 @@
 package be.stepire.scoreservice.repository;
 
+import be.stepire.scoreservice.dto.PlayerTotal;
 import be.stepire.scoreservice.model.StreetScore;
 import java.util.List;
 import java.util.Optional;
@@ -50,4 +51,37 @@ public interface StreetScoreRepository extends JpaRepository<StreetScore, Long> 
    * @param playerId de speler
    */
   void deleteByPlayerId(String playerId);
+
+  /**
+   * Punten per speler in één straat.
+   *
+   * @param streetId de straat
+   * @return per speler zijn punten
+   */
+  @Query(
+      "select new be.stepire.scoreservice.dto.PlayerTotal(s.playerId, sum(s.points))"
+          + " from StreetScore s where s.streetId = :areaId group by s.playerId")
+  List<PlayerTotal> sumPointsPerPlayerInStreet(@Param("areaId") String streetId);
+
+  /**
+   * Punten per speler in een deelgemeente.
+   *
+   * @param districtId de deelgemeente
+   * @return per speler de som van zijn punten
+   */
+  @Query(
+      "select new be.stepire.scoreservice.dto.PlayerTotal(s.playerId, sum(s.points))"
+          + " from StreetScore s where s.districtId = :areaId group by s.playerId")
+  List<PlayerTotal> sumPointsPerPlayerInDistrict(@Param("areaId") String districtId);
+
+  /**
+   * Punten per speler in een gemeente.
+   *
+   * @param municipalityId de gemeente
+   * @return per speler de som van zijn punten
+   */
+  @Query(
+      "select new be.stepire.scoreservice.dto.PlayerTotal(s.playerId, sum(s.points))"
+          + " from StreetScore s where s.municipalityId = :areaId group by s.playerId")
+  List<PlayerTotal> sumPointsPerPlayerInMunicipality(@Param("areaId") String municipalityId);
 }

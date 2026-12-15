@@ -23,7 +23,7 @@ api-gateway :8083   (enige ingang: controleert het token; later ook rate limitin
     |-- /map/**       --> map-service     :8082 --> MySQL  (straten, gemeenten) <-- Overpass (eenmalig)
     |-- /walks/**     --> walk-service    :8084 --> MongoDB (GPS-sporen)
     |                        `--> score-service :8085 --> MySQL (punten, eigenaars)
-    |-- /rankings/**  --> score-service          --> + Redis (rankings)              [plakje 5]
+    |-- /rankings/**  --> score-service          --> + Redis (rankings als sorted sets)
     |-- /weather/**   --> weather-service        --> Redis (cache)                    [plakje 5]
     `-- /groups/**    --> group-service          --> MySQL  (groepen)                 [plakje 5]
 ```
@@ -36,7 +36,7 @@ api-gateway :8083   (enige ingang: controleert het token; later ook rate limitin
 | auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth), eigen profiel | draait |
 | map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel | draait |
 | walk-service | 8084 | MongoDB | Wandelingen en GPS-sporen; eigen wandelingen beheren | draait |
-| score-service | 8085 | MySQL (+ Redis in plakje 5) | Punten, eigenaar per straat (rankings in plakje 5) | draait |
+| score-service | 8085 | MySQL + Redis | Punten, eigenaar per straat, rankings (Redis) | draait |
 | weather-service | 8086 | Redis | Weerbonus (LibreWXR, MET Norway + reserves) | gepland |
 | group-service | 8087 | MySQL | Groepen | gepland |
 
@@ -59,6 +59,7 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | GET | `/walks/{walkId}` | ja | Eén eigen wandeling met spoor |
 | PUT | `/walks/{walkId}` | ja | Naam en notitie aanpassen |
 | DELETE | `/walks/{walkId}` | ja | Wandeling verwijderen (punten blijven) |
+| GET | `/rankings/{level}/{areaId}?type=empire\|points&q=` | ja | Ranking van een straat, deelgemeente of gemeente (top 100), met titels |
 
 ### Hoe inloggen werkt
 
@@ -97,6 +98,18 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 5. **Eigenaar** is wie de meeste punten heeft in de straat; bij een gelijke stand wie er eerst was.
 
 De regels staan in `score-service/src/main/resources/application.yml` (`stepire.score.rules`).
+
+### Hoe rankings werken
+
+1. Er zijn rankings per **straat**, **deelgemeente** en **gemeente**, elk op **rijk** (meter
+   straat in jouw kleur) en op **punten**. De nummer 1 op rijk krijgt de titel: *Eigenaar*
+   (straat), *Baron* (deelgemeente), *Burgemeester* (gemeente).
+2. MySQL blijft de bron. Na elke wandeling (en na een verwijderd account) rekent de score-service
+   de totalen van de geraakte gebieden opnieuw uit en zet ze als **sorted set** in Redis
+   (`ranking:district:balen-olmen:empire`). Dat gebeurt pas nadat de punten bewaard zijn.
+3. `GET /rankings/...` leest de sorted sets (Redis sorteert, grootste eerst), voegt rijk en punten
+   samen en vraagt namen en kleuren aan de auth-service. Staat een ranking niet (meer) in Redis,
+   dan wordt ze eerst opnieuw opgebouwd; na een uur vervalt ze vanzelf.
 
 Kaartgegevens © OpenStreetMap-bijdragers (ODbL).
 

@@ -90,6 +90,7 @@ class MapServiceUnitTest {
         Street.builder()
             .streetId("balen-olmen-kerkstraat")
             .districtId("balen-olmen")
+            .district(district("balen-olmen", "balen", "Olmen"))
             .name("Kerkstraat")
             .lengthMeters(340)
             .geometry("[[[5.10000,51.15000],[5.11000,51.15000]]]")
@@ -104,6 +105,7 @@ class MapServiceUnitTest {
     StreetResponse response = result.getFirst();
     assertEquals("balen-olmen-kerkstraat", response.streetId());
     assertEquals("balen-olmen", response.districtId());
+    assertEquals("balen", response.municipalityId());
     assertEquals(340, response.lengthMeters());
     assertEquals("[[[5.10000,51.15000],[5.11000,51.15000]]]", response.lines());
     assertNull(response.ownerName());

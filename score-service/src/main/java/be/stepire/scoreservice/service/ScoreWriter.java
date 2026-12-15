@@ -1,8 +1,11 @@
 package be.stepire.scoreservice.service;
 
 import be.stepire.scoreservice.config.ScoreRules;
+import be.stepire.scoreservice.dto.RankingArea;
+import be.stepire.scoreservice.dto.RankingsChangedEvent;
 import be.stepire.scoreservice.dto.ScoreWalkRequest;
 import be.stepire.scoreservice.dto.ScoreWalkResponse;
+import be.stepire.scoreservice.dto.StreetArea;
 import be.stepire.scoreservice.dto.StreetPoints;
 import be.stepire.scoreservice.dto.StreetResultResponse;
 import be.stepire.scoreservice.dto.StreetWalk;
@@ -14,9 +17,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -24,6 +30,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Schrijft de punten van één wandeling weg: per straat de punten, het budget van vandaag en de
  * nieuwe eigenaar. Alles in één transactie: lukt één straat niet, dan telt niets.
+ *
+ * <p>Daarna meldt hij welke gebieden gewijzigd zijn ({@link RankingsChangedEvent}); de {@link
+ * RankingIndexer} werkt hun rankings in Redis bij zodra de transactie bewaard is.
  */
 @Service
 @RequiredArgsConstructor
@@ -36,6 +45,7 @@ public class ScoreWriter {
   private final ScoreRules rules;
   private final JsonMapper jsonMapper;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
   /**
    * Telt de punten en bewaart het resultaat.
@@ -50,8 +60,13 @@ public class ScoreWriter {
       ScoreWalkRequest request, double distanceMeters, List<StreetWalk> streetWalks) {
     LocalDate day = request.startedAt().atZone(rules.zone()).toLocalDate();
     List<StreetResultResponse> results = new ArrayList<>();
+    Set<RankingArea> changedAreas = new LinkedHashSet<>();
     for (StreetWalk walk : streetWalks) {
-      writeStreet(request, day, walk).ifPresent(results::add);
+      Optional<StreetResultResponse> result = writeStreet(request, day, walk);
+      result.ifPresent(results::add);
+      if (result.isPresent()) {
+        changedAreas.addAll(StreetArea.of(walk.street()).rankingAreas());
+      }
     }
     results.sort(Comparator.comparingInt(StreetResultResponse::points).reversed());
     int total = results.stream().mapToInt(StreetResultResponse::points).sum();
@@ -64,6 +79,9 @@ public class ScoreWriter {
             .resultJson(jsonMapper.writeValueAsString(response))
             .scoredAt(clock.instant())
             .build());
+    if (!changedAreas.isEmpty()) {
+      events.publishEvent(new RankingsChangedEvent(changedAreas));
+    }
     return response;
   }
 
@@ -90,8 +108,11 @@ public class ScoreWriter {
     score.setPassDate(day);
     score.setMetersToday(metersToday + points.countedMeters());
     score.setLengthMeters(length);
+    score.setDistrictId(walk.street().districtId());
+    score.setMunicipalityId(walk.street().municipalityId());
     scoreRepository.save(score);
-    Optional<String> ownerAfter = ownershipService.recompute(streetId, length, clock.instant());
+    Optional<String> ownerAfter =
+        ownershipService.recompute(StreetArea.of(walk.street()), clock.instant());
     boolean conquered =
         !ownerBefore.equals(Optional.of(request.playerId()))
             && ownerAfter.equals(Optional.of(request.playerId()));

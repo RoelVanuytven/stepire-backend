@@ -11,7 +11,8 @@ import org.springframework.data.repository.query.Param;
 public interface StreetRepository extends JpaRepository<Street, Long> {
 
   /**
-   * Alle straten waarvan de rechthoek het gevraagde gebied raakt.
+   * Alle straten waarvan de rechthoek het gevraagde gebied raakt, met hun deelgemeente (in één
+   * query, zodat de sleutel van de gemeente zonder extra vragen beschikbaar is).
    *
    * @param minLon westelijke rand van het gebied
    * @param minLat zuidelijke rand
@@ -20,7 +21,8 @@ public interface StreetRepository extends JpaRepository<Street, Long> {
    * @return de straten, op naam
    */
   @Query(
-      "select s from Street s where s.minLon <= :maxLon and s.maxLon >= :minLon"
+      "select s from Street s join fetch s.district"
+          + " where s.minLon <= :maxLon and s.maxLon >= :minLon"
           + " and s.minLat <= :maxLat and s.maxLat >= :minLat order by s.name, s.streetId")
   List<Street> findInBounds(
       @Param("minLon") double minLon,

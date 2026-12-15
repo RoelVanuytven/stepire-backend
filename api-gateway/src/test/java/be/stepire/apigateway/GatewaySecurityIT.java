@@ -35,6 +35,7 @@ class GatewaySecurityIT {
     registry.add("AUTH_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
     registry.add("MAP_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
     registry.add("WALK_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
+    registry.add("SCORE_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
   }
 
   @BeforeEach
@@ -152,6 +153,29 @@ class GatewaySecurityIT {
   @Test
   void testWalksWithoutTokenReturns401() {
     webTestClient.get().uri("/walks").exchange().expectStatus().isUnauthorized();
+
+    assertNull(STUB.lastPath());
+  }
+
+  @Test
+  void testRankingsWithTokenAreForwardedToScoreService() {
+    String token = TestTokens.create(TestTokens.SECRET, PLAYER_ID, Instant.now().plusSeconds(3600));
+
+    getWithToken("/rankings/district/balen-olmen?type=points&q=stap", token).expectStatus().isOk();
+
+    assertEquals("/api/rankings/district/balen-olmen", STUB.lastPath());
+    assertEquals("type=points&q=stap", STUB.lastQuery());
+    assertEquals(PLAYER_ID, STUB.lastPlayerId());
+  }
+
+  @Test
+  void testRankingsWithoutTokenReturns401() {
+    webTestClient
+        .get()
+        .uri("/rankings/municipality/balen")
+        .exchange()
+        .expectStatus()
+        .isUnauthorized();
 
     assertNull(STUB.lastPath());
   }
