@@ -68,4 +68,36 @@ class GeometryCalculatorUnitTest {
     return new GeoPoint(
         Math.round(center.lon() * 100) / 100.0, Math.round(center.lat() * 100) / 100.0);
   }
+
+  @Test
+  void testHalfwayPointIsMeasuredAlongTheLineNotTheMiddleCorner() {
+    // Drie hoekpunten, maar het eerste stuk is veel langer: halverwege ligt op het eerste stuk.
+    List<GeoPoint> line =
+        List.of(new GeoPoint(5.0, 51.0), new GeoPoint(5.1, 51.0), new GeoPoint(5.1, 51.001));
+
+    GeoPoint middle = new GeometryCalculator().halfwayPoint(line);
+
+    assertEquals(51.0, middle.lat(), 1e-9);
+    assertTrue(middle.lon() > 5.04 && middle.lon() < 5.06);
+  }
+
+  @Test
+  void testHalfwayPointOfASinglePointIsThatPoint() {
+    GeoPoint only = new GeoPoint(5.0, 51.0);
+
+    assertEquals(only, new GeometryCalculator().halfwayPoint(List.of(only, only)));
+  }
+
+  @Test
+  void testDistanceToLinesIsShortestDistanceToASegment() {
+    List<List<GeoPoint>> border =
+        List.of(List.of(new GeoPoint(5.0, 51.2), new GeoPoint(5.1, 51.2)));
+    GeometryCalculator calculator = new GeometryCalculator();
+
+    // 0,0003 graad breedte = ±33 m
+    assertEquals(33.4, calculator.distanceToLinesMeters(border, new GeoPoint(5.05, 51.2003)), 0.5);
+    assertEquals(0, calculator.distanceToLinesMeters(border, new GeoPoint(5.05, 51.2)), 1e-6);
+    assertEquals(
+        Double.MAX_VALUE, calculator.distanceToLinesMeters(List.of(), new GeoPoint(5, 51)));
+  }
 }

@@ -1,7 +1,6 @@
 package be.stepire.mapservice.service;
 
 import be.stepire.mapservice.dto.GeoBounds;
-import be.stepire.mapservice.dto.MunicipalityLength;
 import be.stepire.mapservice.dto.MunicipalityResponse;
 import be.stepire.mapservice.dto.OwnerInfo;
 import be.stepire.mapservice.dto.StreetDates;
@@ -18,6 +17,7 @@ import be.stepire.mapservice.repository.StreetRepository;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,6 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class MapService {
 
+  /** Header bij straten: {@code false} als er in het gebied nog een gemeente wacht (0.17.0). */
+  public static final String COMPLETE_HEADER = "X-Map-Complete";
+
   private final MunicipalityRepository municipalityRepository;
   private final DistrictRepository districtRepository;
   private final StreetRepository streetRepository;
@@ -37,23 +40,25 @@ public class MapService {
   private final OwnerClient ownerClient;
   private final GoldenStreetChecker goldenStreetChecker;
   private final StreetAnniversaries anniversaries;
+  private final MapCoverage mapCoverage;
 
   /**
-   * De gemeenten waarvan de straten ingeladen zijn, elk met haar deelgemeenten.
+   * Alle gemeenten op naam: de ingeladen en (sinds 0.17.0) ook die nog in de wachtrij staan ({@code
+   * loaded = false}, zonder deelgemeenten en met lengte 0).
    *
-   * @return de gemeenten, op naam
+   * @return de gemeenten
    */
   @Transactional(readOnly = true)
   public List<MunicipalityResponse> getMunicipalities() {
     Map<String, List<District>> districtsPerMunicipality =
         districtRepository.findAllByOrderByNameAsc().stream()
             .collect(Collectors.groupingBy(District::getMunicipalityId));
-    Map<String, Long> lengths =
-        streetRepository.sumLengthPerMunicipality().stream()
-            .collect(
-                Collectors.toMap(
-                    MunicipalityLength::municipalityId, MunicipalityLength::totalLengthMeters));
-    return municipalityRepository.findByLoadedAtIsNotNullOrderByNameAsc().stream()
+    List<Municipality> municipalities =
+        municipalityRepository.findAllByOrderByNameAsc().stream()
+            .filter(m -> m.getLoadedAt() != null || m.hasBounds())
+            .toList();
+    Map<String, Long> lengths = lengths(municipalities);
+    return municipalities.stream()
         .map(municipality ->
             municipalityMapper.toResponse(
                 municipality,
@@ -63,15 +68,41 @@ public class MapService {
   }
 
   /**
-   * De straten in een gebied, elk met de naam en kleur van haar eigenaar.
+   * Is de kaart in dit gebied volledig, of wacht er nog een gemeente in de rij? (sinds 0.17.0)
    *
-   * @param bbox het gebied als "minLon,minLat,maxLon,maxLat"
-   * @return de straten die het gebied raken, op naam
+   * @param bbox het gebied als {@code minLon,minLat,maxLon,maxLat}
+   * @return true als alle straten in het gebied ingeladen zijn
    */
+  public boolean isComplete(String bbox) {
+    return mapCoverage.isComplete(bboxParser.parse(bbox));
+  }
+
+  /**
+   * Totale straatlengte per gemeente: bewaard bij het inladen; enkel voor gemeenten van vóór 0.17.0
+   * (nog zonder bewaarde lengte) wordt ze nog opgeteld.
+   */
+  private Map<String, Long> lengths(List<Municipality> municipalities) {
+    boolean missing =
+        municipalities.stream()
+            .anyMatch(m -> m.getLoadedAt() != null && m.getTotalLengthMeters() == null);
+    Map<String, Long> lengths = new HashMap<>();
+    if (missing) {
+      streetRepository
+          .sumLengthPerMunicipality()
+          .forEach(sum -> lengths.put(sum.municipalityId(), sum.totalLengthMeters()));
+    }
+    for (Municipality municipality : municipalities) {
+      if (municipality.getTotalLengthMeters() != null) {
+        lengths.put(municipality.getId(), municipality.getTotalLengthMeters());
+      }
+    }
+    return lengths;
+  }
+
   @Transactional(readOnly = true)
   public List<StreetResponse> getStreets(String bbox) {
     List<Street> streets = findStreets(bbox);
-    Map<String, String> provinces = provinceIds();
+    Map<String, String> provinces = provinceIds(streets);
     List<String> ids = streets.stream().map(Street::getStreetId).toList();
     Map<String, OwnerInfo> owners = ownerClient.owners(ids);
     Map<String, StreetDates> dates = anniversaries.forStreets(ids);
@@ -89,8 +120,8 @@ public class MapService {
    */
   @Transactional(readOnly = true)
   public List<StreetResponse> getStreetsWithoutOwners(String bbox) {
-    Map<String, String> provinces = provinceIds();
     List<Street> streets = findStreets(bbox);
+    Map<String, String> provinces = provinceIds(streets);
     Map<String, StreetDates> dates =
         anniversaries.forStreets(streets.stream().map(Street::getStreetId).toList());
     return streets.stream().map(street -> toResponse(street, null, provinces, dates)).toList();
@@ -114,7 +145,7 @@ public class MapService {
       throw new MunicipalityNotFoundException();
     }
     List<Street> streets = streetRepository.findByMunicipality(municipalityId);
-    Map<String, String> provinces = provinceIds();
+    Map<String, String> provinces = provinceIds(streets);
     List<String> ids = streets.stream().map(Street::getStreetId).toList();
     Map<String, OwnerInfo> owners = ownerClient.owners(ids);
     Map<String, StreetDates> dates = anniversaries.forStreets(ids);
@@ -141,9 +172,15 @@ public class MapService {
   }
 
   /** Per gemeente haar provincie (een handvol gemeenten: telkens opnieuw lezen is goedkoop). */
-  private Map<String, String> provinceIds() {
+  /** Provincie per gemeente, enkel voor de gemeenten van deze straten (niet heel België). */
+  private Map<String, String> provinceIds(List<Street> streets) {
+    Set<String> municipalityIds =
+        streets.stream()
+            .filter(street -> street.getDistrict() != null)
+            .map(street -> street.getDistrict().getMunicipalityId())
+            .collect(Collectors.toSet());
     Map<String, String> provinces = new HashMap<>();
-    for (Municipality municipality : municipalityRepository.findAll()) {
+    for (Municipality municipality : municipalityRepository.findAllById(municipalityIds)) {
       String province = MunicipalityMapper.provinceId(municipality.getProvince());
       if (province != null) {
         provinces.put(municipality.getId(), province);

@@ -12,6 +12,7 @@ import java.util.Map;
  * @param tags de eigenschappen, bv. name en highway
  * @param geometry de punten van een weg
  * @param members de leden van een relatie
+ * @param bounds kader rond het element (enkel bij {@code out bb}, voor de lijst van gemeenten)
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record OverpassElement(
@@ -19,7 +20,26 @@ public record OverpassElement(
     long id,
     Map<String, String> tags,
     List<OverpassPoint> geometry,
-    List<OverpassMember> members) {
+    List<OverpassMember> members,
+    OverpassBounds bounds) {
+
+  /**
+   * Element zonder kader (zoals bij {@code out geom}).
+   *
+   * @param type way of relation
+   * @param id id in OpenStreetMap
+   * @param tags de eigenschappen
+   * @param geometry de punten van een weg
+   * @param members de leden van een relatie
+   */
+  public OverpassElement(
+      String type,
+      long id,
+      Map<String, String> tags,
+      List<OverpassPoint> geometry,
+      List<OverpassMember> members) {
+    this(type, id, tags, geometry, members, null);
+  }
 
   /**
    * Leest een eigenschap.

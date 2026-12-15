@@ -5,6 +5,8 @@ import be.stepire.mapservice.dto.OverpassResponse;
 import be.stepire.mapservice.exception.OverpassUnavailableException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
@@ -15,11 +17,14 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /**
- * Vraagt de gegevens van één gemeente op bij Overpass, de zoekdienst van OpenStreetMap.
+ * Vraagt gegevens op bij Overpass, de zoekdienst van OpenStreetMap.
  *
  * <p>De publieke servers zijn gratis en daardoor vaak overbelast of even buiten dienst. Daarom
  * proberen we ze één voor één en controleren we elk antwoord: sommige servers geven bij een storing
  * toch status 200, maar dan met een foutpagina of zonder gegevens.
+ *
+ * <p>Sinds 0.17.0 (heel België) begint elke vraag bij de volgende server in de lijst, zodat de
+ * honderden vragen verdeeld worden en geen enkele server ons te veel ziet.
  */
 @Slf4j
 @Component
@@ -28,6 +33,7 @@ public class OverpassClient {
 
   private final RestClient overpassRestClient;
   private final MapProperties properties;
+  private final AtomicInteger nextServer = new AtomicInteger();
 
   /**
    * Haalt de grens, de deelgemeenten en alle wegen met een naam van één gemeente op.
@@ -37,58 +43,33 @@ public class OverpassClient {
    * @throws OverpassUnavailableException als geen enkele server bruikbare gegevens gaf
    */
   public OverpassResponse fetchMunicipality(String nisCode) {
-    String query = buildQuery(nisCode);
-    List<String> problems = new ArrayList<>();
-    for (String server : properties.overpassServers()) {
-      try {
-        OverpassResponse response = post(server, query);
-        if (isUsable(response)) {
-          log.info("Overpass: {} elementen van {}", response.elements().size(), server);
-          return response;
-        }
-        problems.add(server + ": leeg of onvolledig antwoord" + remarkOf(response));
-      } catch (RestClientException ex) {
-        problems.add(server + ": " + ex.getMessage());
-      }
-      log.warn("Overpass-server gaf geen bruikbaar antwoord: {}", problems.getLast());
-    }
-    throw new OverpassUnavailableException(
-        "Geen enkele Overpass-server antwoordde bruikbaar: " + String.join(" | ", problems));
+    return ask(buildQuery(nisCode), this::hasElements, "Geen enkele Overpass-server antwoordde");
   }
 
   /**
-   * Haalt de wegen van één gemeente op die een etymologie hebben ({@code name:etymology:wikidata}
-   * of {@code name:etymology}): enkel hun id en eigenschappen, geen punten. Een lege lijst is hier
-   * een geldig antwoord (nog niemand vulde iets in).
+   * Haalt de lijst van alle Belgische gemeenten op (naam, NIS-code en kader, zonder straten).
+   *
+   * @return het antwoord van de eerste server die bruikbare gegevens gaf
+   * @throws OverpassUnavailableException als geen enkele server bruikbare gegevens gaf
+   */
+  public OverpassResponse fetchCatalog() {
+    return ask(buildCatalogQuery(), this::hasElements, "Lijst van gemeenten niet opgehaald");
+  }
+
+  /**
+   * Haalt alle wegen met een naam én etymologie van één gemeente op (enkel de eigenschappen).
    *
    * @param nisCode officiële code van de gemeente
-   * @return het antwoord van de eerste server die antwoordde zonder fout
-   * @throws OverpassUnavailableException als geen enkele server bruikbaar antwoordde
+   * @return het antwoord (mag leeg zijn: niet elke gemeente heeft etymologie)
+   * @throws OverpassUnavailableException als geen enkele server een volledig antwoord gaf
    */
   public OverpassResponse fetchEtymology(String nisCode) {
-    String query = buildEtymologyQuery(nisCode);
-    List<String> problems = new ArrayList<>();
-    for (String server : properties.overpassServers()) {
-      try {
-        OverpassResponse response = post(server, query);
-        if (response != null && response.elements() != null && response.remark() == null) {
-          return response;
-        }
-        problems.add(server + ": onvolledig antwoord" + remarkOf(response));
-      } catch (RestClientException ex) {
-        problems.add(server + ": " + ex.getMessage());
-      }
-    }
-    throw new OverpassUnavailableException(
-        "Etymologie niet opgehaald: " + String.join(" | ", problems));
+    return ask(
+        buildEtymologyQuery(nisCode),
+        response -> response.elements() != null && response.remark() == null,
+        "Etymologie niet opgehaald");
   }
 
-  /**
-   * Zoekopdracht voor de etymologie: wegen met een naam en een van beide sleutels.
-   *
-   * @param nisCode officiële code van de gemeente
-   * @return de zoekopdracht
-   */
   String buildEtymologyQuery(String nisCode) {
     return """
     [out:json][timeout:90];
@@ -103,14 +84,6 @@ public class OverpassClient {
         .formatted(nisCode);
   }
 
-  /**
-   * De zoekopdracht in Overpass QL. Drie delen: de gemeentegrens, de deelgemeenten (niveau 9)
-   * binnen de gemeente, en alle wegen met een naam. Snelwegen en wegen in aanleg laten we weg: daar
-   * kan je niet wandelen.
-   *
-   * @param nisCode officiële code van de gemeente
-   * @return de zoekopdracht
-   */
   String buildQuery(String nisCode) {
     return """
     [out:json][timeout:120];
@@ -126,6 +99,41 @@ public class OverpassClient {
         .formatted(nisCode);
   }
 
+  /** Alle gemeenten (admin_level 8 met een NIS-code) binnen België, met hun kader. */
+  String buildCatalogQuery() {
+    return """
+    [out:json][timeout:120];
+    area["ISO3166-1"="BE"]["admin_level"="2"]->.land;
+    rel(area.land)["boundary"="administrative"]["admin_level"="8"]["ref:INS"];
+    out tags bb;
+    """;
+  }
+
+  /**
+   * Stelt een vraag aan de servers, te beginnen bij de volgende in de rij, tot er een bruikbaar
+   * antwoord komt.
+   */
+  private OverpassResponse ask(String query, Predicate<OverpassResponse> usable, String failure) {
+    List<String> servers = properties.overpassServers();
+    int start = Math.floorMod(nextServer.getAndIncrement(), servers.size());
+    List<String> problems = new ArrayList<>();
+    for (int i = 0; i < servers.size(); i++) {
+      String server = servers.get((start + i) % servers.size());
+      try {
+        OverpassResponse response = post(server, query);
+        if (response != null && usable.test(response)) {
+          log.info("Overpass: {} elementen van {}", response.elements().size(), server);
+          return response;
+        }
+        problems.add(server + ": leeg of onvolledig antwoord" + remarkOf(response));
+      } catch (RestClientException ex) {
+        problems.add(server + ": " + ex.getMessage());
+      }
+      log.warn("Overpass-server gaf geen bruikbaar antwoord: {}", problems.getLast());
+    }
+    throw new OverpassUnavailableException(failure + ": " + String.join(" | ", problems));
+  }
+
   private OverpassResponse post(String server, String query) {
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
     form.add("data", query);
@@ -139,10 +147,8 @@ public class OverpassClient {
         .body(OverpassResponse.class);
   }
 
-  /** Bruikbaar = er zijn elementen en Overpass meldt niet dat de zoekopdracht afgebroken is. */
-  private boolean isUsable(OverpassResponse response) {
-    return response != null
-        && response.elements() != null
+  private boolean hasElements(OverpassResponse response) {
+    return response.elements() != null
         && !response.elements().isEmpty()
         && response.remark() == null;
   }

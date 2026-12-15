@@ -140,9 +140,13 @@ internet ──443──> Caddy (HTTPS) ──> api-gateway ──┬─> auth-s
   en auth (namen), map → score (eigenaars), group → auth (namen), auth → score, walk en group
   (rijk, punten, account wissen). Dat gebeurt via
   `/api/internal/**` in het interne Docker-netwerk; de gateway heeft daar geen route voor.
-- **Straten:** de map-service laadt bij haar eerste start de straten van Balen, Mol en Geel in via
-  Overpass en bewaart ze in MySQL. Lukt dat niet meteen (Overpass is vaak overbelast), dan probeert
-  ze het elke 10 minuten opnieuw. `GET /map/municipalities` toont welke gemeenten al klaar zijn.
+- **Straten (heel België, sinds 0.17.0):** de map-service haalt bij het starten de lijst van alle
+  Belgische gemeenten op en laadt ze daarna één voor één in via Overpass (om de 15 s één gemeente;
+  eerst Balen, Mol en Geel, dan in ringen eromheen; waar gespeeld wordt gaat voor). Alles komt in
+  MySQL en blijft daar. Een mislukte gemeente wacht 10 min, dan 20, 40 … tot hoogstens 6 uur. Na een
+  herstart gaat de rij verder. Volgen: `sudo k3s kubectl -n stepire logs deploy/map-service | grep
+  ingeladen` (elke regel zegt hoeveel er nog in de rij staan) of `GET /map/municipalities`
+  (`loaded: false` = wacht nog). Heel België duurt ongeveer een nacht en neemt 0,3–0,5 GB in MySQL.
 
 ## Nieuwe server opzetten
 

@@ -11,8 +11,11 @@ import be.stepire.mapservice.model.Street;
 import be.stepire.mapservice.repository.DistrictRepository;
 import be.stepire.mapservice.repository.MunicipalityRepository;
 import be.stepire.mapservice.repository.StreetRepository;
+import be.stepire.mapservice.repository.StreetWayRepository;
+import be.stepire.mapservice.repository.StreetWayWriter;
 import java.time.Clock;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -25,12 +28,23 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Alles gebeurt in één transactie. Loopt er iets mis, dan blijft de databank zoals ze was en
  * probeert het inladen het later opnieuw.
+ *
+ * <p>Sinds 0.17.0 bewaren we ook welke OSM-wegen bij de gemeente horen ({@code street_way}), het
+ * kader, de totale lengte en met welke versie van de inlaadregels ze ingeladen is.
  */
 @Service
 @RequiredArgsConstructor
 public class MunicipalityImporter {
 
+  /**
+   * Versie van de inlaadregels. 1 = tot 0.16.0; 2 = grensregel (midden van de weg, één gemeente per
+   * weg). Een gemeente met een lagere versie wordt vanzelf opnieuw ingeladen.
+   */
+  public static final int LOADER_VERSION = 2;
+
   private final MunicipalityRepository municipalityRepository;
+  private final StreetWayRepository streetWayRepository;
+  private final StreetWayWriter streetWayWriter;
   private final DistrictRepository districtRepository;
   private final StreetRepository streetRepository;
   private final GeometryCodec geometryCodec;
@@ -47,18 +61,28 @@ public class MunicipalityImporter {
   public void store(MunicipalitySeed seed, MunicipalityData data, List<StreetDraft> streets) {
     streetRepository.deleteByMunicipality(seed.id());
     districtRepository.deleteByMunicipality(seed.id());
+    streetWayRepository.deleteByMunicipality(seed.id());
 
-    GeoPoint center = data.bounds().center();
     Municipality municipality =
-        municipalityRepository.save(
-            Municipality.builder()
-                .id(seed.id())
-                .name(seed.name())
-                .province(seed.province())
-                .centerLon(round(center.lon()))
-                .centerLat(round(center.lat()))
-                .loadedAt(clock.instant())
-                .build());
+        municipalityRepository
+            .findById(seed.id())
+            .orElseGet(() -> Municipality.builder().id(seed.id()).build());
+    GeoPoint center = data.bounds().center();
+    municipality.setName(seed.name());
+    municipality.setProvince(seed.province());
+    municipality.setNisCode(seed.nisCode());
+    municipality.setCenterLon(round(center.lon()));
+    municipality.setCenterLat(round(center.lat()));
+    municipality.setMinLon(round(data.bounds().minLon()));
+    municipality.setMinLat(round(data.bounds().minLat()));
+    municipality.setMaxLon(round(data.bounds().maxLon()));
+    municipality.setMaxLat(round(data.bounds().maxLat()));
+    municipality.setLoadedAt(clock.instant());
+    municipality.setLoaderVersion(LOADER_VERSION);
+    municipality.setLoadAttempts(0);
+    municipality.setRequestedAt(null);
+    municipality.setTotalLengthMeters(streets.stream().mapToLong(StreetDraft::lengthMeters).sum());
+    municipality = municipalityRepository.save(municipality);
 
     Map<String, District> districts = new HashMap<>();
     for (DistrictArea area : data.districts()) {
@@ -72,9 +96,14 @@ public class MunicipalityImporter {
     }
     streetRepository.saveAll(
         streets.stream().map(draft -> toStreet(draft, districts.get(draft.districtId()))).toList());
+    streetWayWriter.insert(
+        seed.id(),
+        List.copyOf(
+            streets.stream()
+                .flatMap(draft -> draft.osmIds().stream())
+                .collect(Collectors.toCollection(LinkedHashSet::new))));
   }
 
-  /** Vijf cijfers na de komma (ongeveer één meter) is genoeg voor een middelpunt. */
   private double round(double degrees) {
     return Math.round(degrees * 100_000) / 100_000.0;
   }

@@ -6,6 +6,7 @@ import be.stepire.mapservice.repository.StoryDateRepository;
 import be.stepire.mapservice.repository.StorySuggestionRepository;
 import be.stepire.mapservice.repository.StreetRepository;
 import be.stepire.mapservice.repository.StreetStoryRepository;
+import be.stepire.mapservice.repository.StreetWayRepository;
 import be.stepire.mapservice.service.OverpassClient;
 import be.stepire.mapservice.service.OwnerClient;
 import be.stepire.mapservice.service.StoryNotifier;
@@ -31,7 +32,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @AutoConfigureMockMvc
 @AutoConfigureMetrics
 @Import(TestcontainersConfiguration.class)
-@TestPropertySource(properties = "stepire.map.load-on-startup=false")
+@TestPropertySource(
+    properties = {"stepire.map.load-on-startup=false", "stepire.map.catalog-enabled=false"})
 public abstract class AbstractIT {
 
   @Autowired protected MockMvc mockMvc;
@@ -53,6 +55,7 @@ public abstract class AbstractIT {
   @Autowired protected StreetStoryRepository storyRepository;
   @Autowired protected StoryDateRepository storyDateRepository;
   @Autowired protected StorySuggestionRepository suggestionRepository;
+  @Autowired protected StreetWayRepository streetWayRepository;
 
   @BeforeEach
   void emptyDatabase() {
@@ -61,6 +64,7 @@ public abstract class AbstractIT {
     storyRepository.deleteAll();
     streetRepository.deleteAll();
     districtRepository.deleteAll();
+    streetWayRepository.deleteAllInBatch();
     municipalityRepository.deleteAll();
   }
 }

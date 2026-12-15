@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import be.stepire.mapservice.AbstractIT;
 import be.stepire.mapservice.TestFixtures;
+import be.stepire.mapservice.config.MunicipalitySeed;
 import be.stepire.mapservice.exception.OverpassUnavailableException;
 import be.stepire.mapservice.model.Municipality;
 import be.stepire.mapservice.model.Street;
@@ -27,9 +28,9 @@ class MapDataLoaderIT extends AbstractIT {
 
     int streets = loader.load(TestFixtures.TESTGEM);
 
-    assertEquals(4, streets);
+    assertEquals(3, streets);
     assertEquals(2, districtRepository.count());
-    assertEquals(4, streetRepository.count());
+    assertEquals(3, streetRepository.count());
     Municipality municipality = municipalityRepository.findById("testgem").orElseThrow();
     assertNotNull(municipality.getLoadedAt());
     assertEquals(5.10, municipality.getCenterLon(), 0.0001);
@@ -63,7 +64,7 @@ class MapDataLoaderIT extends AbstractIT {
 
     assertEquals(1, municipalityRepository.count());
     assertEquals(2, districtRepository.count());
-    assertEquals(4, streetRepository.count());
+    assertEquals(3, streetRepository.count());
   }
 
   @Test
@@ -75,5 +76,45 @@ class MapDataLoaderIT extends AbstractIT {
 
     assertEquals(0, municipalityRepository.count());
     assertFalse(municipalityRepository.existsByIdAndLoadedAtIsNotNull("testgem"));
+  }
+
+  @Test
+  void testEveryWayIsRememberedForItsMunicipality() {
+    when(overpassClient.fetchMunicipality("99999")).thenReturn(TestFixtures.overpassResponse());
+
+    loader.load(TestFixtures.TESTGEM);
+    loader.load(TestFixtures.TESTGEM);
+
+    // Kerkstraat (1, 2, 3) en Molenweg (4); de Sint-Jozefslaan hoort bij de buurgemeente.
+    assertEquals(4, streetWayRepository.count());
+  }
+
+  @Test
+  void testWaysOfAnEarlierMunicipalityAreNotLoadedTwice() {
+    when(overpassClient.fetchMunicipality("99999")).thenReturn(TestFixtures.overpassResponse());
+    when(overpassClient.fetchMunicipality("99998")).thenReturn(TestFixtures.overpassResponse());
+    loader.load(TestFixtures.TESTGEM);
+
+    // Een (verzonnen) buur die precies dezelfde wegen terugkrijgt: die zijn al van Testgem.
+    int twinStreets =
+        loader.load(new MunicipalitySeed("tweeling", "Tweeling", "99998", "Antwerpen"));
+
+    assertEquals(0, twinStreets);
+    assertEquals(3, streetRepository.count());
+  }
+
+  @Test
+  void testLoadingStoresBoundsLengthAndLoaderVersion() {
+    when(overpassClient.fetchMunicipality("99999")).thenReturn(TestFixtures.overpassResponse());
+
+    loader.load(TestFixtures.TESTGEM);
+
+    Municipality municipality = municipalityRepository.findById("testgem").orElseThrow();
+    assertEquals(MunicipalityImporter.LOADER_VERSION, municipality.getLoaderVersion());
+    assertEquals("99999", municipality.getNisCode());
+    assertEquals(5.0, municipality.getMinLon(), 1e-9);
+    assertEquals(51.2, municipality.getMaxLat(), 1e-9);
+    assertTrue(municipality.getTotalLengthMeters() > 0);
+    assertEquals(0, municipality.getLoadAttempts());
   }
 }

@@ -55,7 +55,7 @@ public class OverpassParser {
     List<DistrictArea> districts = districtsOf(seed, response, boundary);
     List<RawWay> ways =
         response.elements().stream().map(this::toWay).filter(Objects::nonNull).toList();
-    return new MunicipalityData(bounds, districts, ways);
+    return new MunicipalityData(bounds, boundary, districts, ways);
   }
 
   /**

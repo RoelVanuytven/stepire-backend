@@ -30,7 +30,15 @@ public class MunicipalityMapper {
             .map(district -> new DistrictResponse(district.getId(), district.getName()))
             .toList(),
         totalLengthMeters,
-        provinceId(municipality.getProvince()));
+        provinceId(municipality.getProvince()),
+        municipality.getLoadedAt() != null,
+        municipality.hasBounds()
+            ? List.of(
+                municipality.getMinLon(),
+                municipality.getMinLat(),
+                municipality.getMaxLon(),
+                municipality.getMaxLat())
+            : null);
   }
 
   /**

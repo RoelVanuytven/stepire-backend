@@ -5,7 +5,7 @@ spring:
   # De map-service heeft een eigen databank (stepire_map); die mag in dezelfde MySQL-server
   # staan als die van de auth-service.
   datasource:
-    url: jdbc:mysql://${MYSQL_DB_HOST:localhost}:${MYSQL_DB_PORT:3306}/${MYSQL_DB_NAME:stepire_map}?createDatabaseIfNotExist=true
+    url: jdbc:mysql://${MYSQL_DB_HOST:localhost}:${MYSQL_DB_PORT:3306}/${MYSQL_DB_NAME:stepire_map}?createDatabaseIfNotExist=true&rewriteBatchedStatements=true
     username: ${MYSQL_DB_USERNAME:root}
     password: ${MYSQL_DB_PASSWORD:}
   jpa:
@@ -25,15 +25,26 @@ stepire:
   map:
     # Straten inladen via Overpass zodra de service draait (uit in de tests).
     load-on-startup: ${MAP_LOAD_ON_STARTUP:true}
+    # Heel België (sinds 0.17.0): de lijst van alle gemeenten ophalen en ze één voor één inladen.
+    catalog-enabled: ${MAP_CATALOG_ENABLED:true}
     # Gouden straat (x3): 1 op 150 straten per dag. Zelfde getal als in de score-service.
     golden-every: 150
-    # Eerste poging kort na het starten; mislukt het, dan elke 10 minuten opnieuw.
-    load-initial-delay: PT5S
-    load-retry-delay: PT10M
+    # Wachtrij: na het starten even wachten, daarna één gemeente per keer met een pauze ertussen
+    # (beleefd voor de gratis Overpass-servers; heel België duurt zo een nacht).
+    load-initial-delay: PT40S
+    load-pause: PT15S
+    # De lijst van gemeenten: kort na het starten, bij een mislukking elke 10 minuten opnieuw.
+    catalog-initial-delay: PT10S
+    catalog-retry-delay: PT10M
+    # Straatverhalen: één gemeente per keer, elke gemeente opnieuw na 7 dagen.
+    story-initial-delay: PT3M
+    story-pause: PT2M
+    story-refresh: P7D
     overpass-timeout: PT150S
     # De servers worden in deze volgorde geprobeerd tot er een bruikbaar antwoord komt.
     overpass-servers: ${OVERPASS_SERVERS:https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter}
-    # Het speelgebied. nis-code = de officiele code van de gemeente (ref:INS in OpenStreetMap).
+    # Het thuisgebied: deze gemeenten komen eerst in de rij, daarna de rest van België in ringen
+    # eromheen. nis-code = de officiele code van de gemeente (ref:INS in OpenStreetMap).
     municipalities:
       - id: balen
         name: Balen

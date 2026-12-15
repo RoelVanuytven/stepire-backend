@@ -42,7 +42,7 @@ class OverpassClientUnitTest {
     RestClient.Builder builder = RestClient.builder();
     servers = MockRestServiceServer.bindTo(builder).build();
     MapProperties properties =
-        new MapProperties(true, Duration.ofSeconds(5), List.of(FIRST, SECOND), List.of());
+        new MapProperties(true, true, Duration.ofSeconds(5), List.of(FIRST, SECOND), List.of());
     client = new OverpassClient(builder.build(), properties);
   }
 
@@ -130,5 +130,41 @@ class OverpassClientUnitTest {
     assertTrue(query.contains("\"admin_level\"=\"9\""));
     assertTrue(query.contains("[\"highway\"][\"name\"]"));
     assertTrue(query.contains("motorway"));
+  }
+
+  @Test
+  void testNextQueryStartsAtTheNextServer() {
+    servers.expect(requestTo(FIRST)).andRespond(withSuccess(GOOD_BODY, MediaType.APPLICATION_JSON));
+    servers
+        .expect(requestTo(SECOND))
+        .andRespond(withSuccess(GOOD_BODY, MediaType.APPLICATION_JSON));
+
+    client.fetchMunicipality("13003");
+    client.fetchMunicipality("13008");
+
+    servers.verify();
+  }
+
+  @Test
+  void testCatalogQueryAsksAllMunicipalitiesOfBelgiumWithTheirBox() {
+    String query = client.buildCatalogQuery();
+
+    assertTrue(query.contains("\"ISO3166-1\"=\"BE\""));
+    assertTrue(query.contains("\"admin_level\"=\"8\"]"));
+    assertTrue(query.contains("[\"ref:INS\"]"));
+    assertTrue(query.contains("out tags bb;"));
+  }
+
+  @Test
+  void testCatalogWithoutElementsFallsBackToSecondServer() {
+    servers
+        .expect(requestTo(FIRST))
+        .andRespond(withSuccess("{\"elements\":[]}", MediaType.APPLICATION_JSON));
+    servers
+        .expect(requestTo(SECOND))
+        .andRespond(withSuccess(GOOD_BODY, MediaType.APPLICATION_JSON));
+
+    assertEquals(1, client.fetchCatalog().elements().size());
+    servers.verify();
   }
 }

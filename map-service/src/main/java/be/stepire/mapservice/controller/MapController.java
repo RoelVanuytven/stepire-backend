@@ -7,6 +7,7 @@ import be.stepire.mapservice.service.LoopService;
 import be.stepire.mapservice.service.MapService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -27,7 +28,7 @@ public class MapController {
   private final LoopService loopService;
 
   /**
-   * De ingeladen gemeenten met hun deelgemeenten.
+   * Alle gemeenten (ook die nog in de wachtrij staan) met hun deelgemeenten.
    *
    * @return de gemeenten
    */
@@ -51,11 +52,15 @@ public class MapController {
    * De straten in het zichtbare stuk van de kaart.
    *
    * @param bbox het gebied als "minLon,minLat,maxLon,maxLat"
-   * @return de straten
+   * @return de straten; header {@code X-Map-Complete: false} als er in het gebied nog een gemeente
+   *     in de wachtrij staat (sinds 0.17.0)
    */
   @GetMapping("/streets")
-  public List<StreetResponse> getStreets(@RequestParam String bbox) {
-    return mapService.getStreets(bbox);
+  public ResponseEntity<List<StreetResponse>> getStreets(@RequestParam String bbox) {
+    List<StreetResponse> streets = mapService.getStreets(bbox);
+    return ResponseEntity.ok()
+        .header(MapService.COMPLETE_HEADER, String.valueOf(mapService.isComplete(bbox)))
+        .body(streets);
   }
 
   /**

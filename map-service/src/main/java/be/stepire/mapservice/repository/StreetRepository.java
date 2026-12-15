@@ -14,6 +14,12 @@ import org.springframework.data.repository.query.Param;
 public interface StreetRepository extends JpaRepository<Street, Long> {
 
   /**
+   * Hoe breed (in lengtegraden) een straat hoogstens is. Een straat ligt binnen één deelgemeente;
+   * de breedste Belgische gemeente is ±0,35°.
+   */
+  double MAX_STREET_SPAN_DEGREES = 0.5;
+
+  /**
    * Alle straten waarvan de rechthoek het gevraagde gebied raakt, met hun deelgemeente (in één
    * query, zodat de sleutel van de gemeente zonder extra vragen beschikbaar is).
    *
@@ -23,11 +29,28 @@ public interface StreetRepository extends JpaRepository<Street, Long> {
    * @param maxLat noordelijke rand
    * @return de straten, op naam
    */
+  default List<Street> findInBounds(double minLon, double minLat, double maxLon, double maxLat) {
+    return findInBoundsFrom(minLon - MAX_STREET_SPAN_DEGREES, minLon, minLat, maxLon, maxLat);
+  }
+
+  /**
+   * Zelfde als {@link #findInBounds}, met een ondergrens op {@code minLon} zodat MySQL de index
+   * {@code idx_street_bounds} maar over een smalle strook hoeft te lezen (heel België = ±200.000
+   * straten).
+   *
+   * @param lowestMinLon kleinste {@code minLon} die een straat in het gebied kan hebben
+   * @param minLon westelijke rand
+   * @param minLat zuidelijke rand
+   * @param maxLon oostelijke rand
+   * @param maxLat noordelijke rand
+   * @return de straten, op naam
+   */
   @Query(
       "select s from Street s join fetch s.district"
-          + " where s.minLon <= :maxLon and s.maxLon >= :minLon"
+          + " where s.minLon >= :lowestMinLon and s.minLon <= :maxLon and s.maxLon >= :minLon"
           + " and s.minLat <= :maxLat and s.maxLat >= :minLat order by s.name, s.streetId")
-  List<Street> findInBounds(
+  List<Street> findInBoundsFrom(
+      @Param("lowestMinLon") double lowestMinLon,
       @Param("minLon") double minLon,
       @Param("minLat") double minLat,
       @Param("maxLon") double maxLon,
