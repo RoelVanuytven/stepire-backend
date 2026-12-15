@@ -55,6 +55,13 @@ class PendingWalkScorerUnitTest {
 
   private PendingWalkScorer pending(boolean enabled) {
     return new PendingWalkScorer(
-        new WalkProperties("http://score", Duration.ofSeconds(5), enabled), repository, scorer);
+        new WalkProperties(
+            "http://score",
+            Duration.ofSeconds(5),
+            enabled,
+            "http://weather",
+            Duration.ofSeconds(5)),
+        repository,
+        scorer);
   }
 }

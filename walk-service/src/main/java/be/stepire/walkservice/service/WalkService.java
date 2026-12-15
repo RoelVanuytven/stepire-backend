@@ -5,6 +5,7 @@ import be.stepire.walkservice.dto.WalkResponse;
 import be.stepire.walkservice.dto.WalkUpdateRequest;
 import be.stepire.walkservice.exception.WalkNotFoundException;
 import be.stepire.walkservice.mapper.WalkMapper;
+import be.stepire.walkservice.model.GpsPointValue;
 import be.stepire.walkservice.model.Walk;
 import be.stepire.walkservice.repository.WalkRepository;
 import java.time.Clock;
@@ -16,7 +17,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Alles rond de eigen wandelingen: bewaren, opzoeken, aanpassen en verwijderen. Een speler ziet en
- * wijzigt enkel zijn eigen wandelingen.
+ * wijzigt enkel zijn eigen wandelingen. Bij het bewaren vragen we eerst de weerbonus, daarna de
+ * punten.
  */
 @Service
 @RequiredArgsConstructor
@@ -28,6 +30,7 @@ public class WalkService {
   private final WalkNamer walkNamer;
   private final TrackBuilder trackBuilder;
   private final WalkScorer walkScorer;
+  private final WeatherClient weatherClient;
   private final Clock clock;
 
   /**
@@ -39,6 +42,7 @@ public class WalkService {
    */
   public WalkResponse create(String playerId, WalkRequest request) {
     walkValidator.validate(request.startedAt(), request.endedAt());
+    List<GpsPointValue> points = walkMapper.toValues(request.points());
     Walk walk =
         Walk.builder()
             .walkId(UUID.randomUUID().toString())
@@ -46,8 +50,8 @@ public class WalkService {
             .name(walkNamer.nameFor(request.name(), request.startedAt()))
             .startedAt(request.startedAt())
             .endedAt(request.endedAt())
-            .points(walkMapper.toValues(request.points()))
-            .weatherBonus("NONE")
+            .points(points)
+            .weatherBonus(weatherClient.bonusFor(points, request.startedAt(), request.endedAt()))
             .streets(List.of())
             .createdAt(clock.instant())
             .build();

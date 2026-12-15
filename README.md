@@ -95,7 +95,8 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
    km/u en sprongen van meer dan 100 m tellen niet.
 3. Om de 5 m langs het spoor zoekt de score-service de dichtste straat (binnen 20 m).
 4. **Punten** per straat: 1 punt per 10 m; +25% als minstens 90% van de straat bewandeld is; de
-   eerste keer in een straat dubbel; per dag hoogstens 2 x de lengte van de straat.
+   eerste keer in een straat dubbel; per dag hoogstens 2 x de lengte van de straat; regen of
+   vrieskou tijdens de wandeling x1,5 (zie de weerbonus).
 5. **Eigenaar** is wie de meeste punten heeft in de straat; bij een gelijke stand wie er eerst was.
 
 De regels staan in `score-service/src/main/resources/application.yml` (`stepire.score.rules`).

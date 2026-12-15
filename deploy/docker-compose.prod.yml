@@ -84,7 +84,8 @@ services:
       SCORE_SERVICE_BASEURL: score-service:8085
       JAVA_TOOL_OPTIONS: -Xmx768m
 
-  # Wandelingen (MongoDB). Vraagt de punten aan de score-service.
+  # Wandelingen (MongoDB). Vraagt de weerbonus aan de weather-service en de punten aan de
+  # score-service.
   walk-service:
     image: ${DOCKER_USER:-roelvanuytven}/stepire-walk-service:latest
     restart: unless-stopped
@@ -94,6 +95,7 @@ services:
     environment:
       MONGO_URI: mongodb://mongo-walks:27017/stepire_walks
       SCORE_SERVICE_BASEURL: score-service:8085
+      WEATHER_SERVICE_BASEURL: weather-service:8086
       JAVA_TOOL_OPTIONS: -Xmx384m
 
   # Punten, eigenaars en rankings (databank stepire_score in dezelfde MySQL-server; rankings

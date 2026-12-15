@@ -19,6 +19,7 @@ import java.time.ZoneId;
  * @param sampleMeters om de zoveel meter langs het spoor de straat zoeken
  * @param bucketMeters lengte van een stukje straat voor "volledig bewandeld"
  * @param timeZone tijdzone voor "per dag"
+ * @param weatherMultiplier vermenigvuldiging bij een weerbonus (regen of vrieskou)
  */
 public record ScoreRules(
     @Positive int metersPerPoint,
@@ -32,7 +33,8 @@ public record ScoreRules(
     @Positive double matchDistanceMeters,
     @Positive double sampleMeters,
     @Positive double bucketMeters,
-    @NotBlank String timeZone) {
+    @NotBlank String timeZone,
+    @Positive double weatherMultiplier) {
 
   /**
    * De regels zoals in de opzet van het spel. Handig voor tests.
@@ -40,7 +42,7 @@ public record ScoreRules(
    * @return de standaardregels
    */
   public static ScoreRules defaults() {
-    return new ScoreRules(10, 0.9, 1.25, 2, 2, 25, 12, 100, 20, 5, 10, "Europe/Brussels");
+    return new ScoreRules(10, 0.9, 1.25, 2, 2, 25, 12, 100, 20, 5, 10, "Europe/Brussels", 1.5);
   }
 
   /**
@@ -50,5 +52,15 @@ public record ScoreRules(
    */
   public ZoneId zone() {
     return ZoneId.of(timeZone);
+  }
+
+  /**
+   * De vermenigvuldiging voor de weerbonus van een wandeling.
+   *
+   * @param weatherBonus NONE, RAIN of FROST (van de walk-service); null = NONE
+   * @return {@link #weatherMultiplier()} bij RAIN of FROST, anders 1
+   */
+  public double multiplierFor(String weatherBonus) {
+    return "RAIN".equals(weatherBonus) || "FROST".equals(weatherBonus) ? weatherMultiplier : 1.0;
   }
 }

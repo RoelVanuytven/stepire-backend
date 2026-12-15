@@ -68,7 +68,8 @@ class RankingControllerIT extends AbstractIT {
             player,
             points.getFirst().time(),
             points.getLast().time(),
-            points);
+            points,
+            null);
     mockMvc
         .perform(
             post("/api/internal/scores/walks")

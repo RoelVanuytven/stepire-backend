@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import be.stepire.walkservice.TestWalks;
+import be.stepire.walkservice.dto.ScoreWalkRequest;
 import be.stepire.walkservice.dto.WalkRequest;
 import be.stepire.walkservice.dto.WalkResponse;
 import be.stepire.walkservice.dto.WalkUpdateRequest;
@@ -37,6 +38,7 @@ class WalkServiceUnitTest {
 
   @Mock private WalkRepository repository;
   @Mock private ScoreClient scoreClient;
+  @Mock private WeatherClient weatherClient;
 
   private WalkService service;
 
@@ -51,12 +53,14 @@ class WalkServiceUnitTest {
             new WalkNamer(),
             new TrackBuilder(),
             new WalkScorer(scoreClient, mapper, new DistanceCalculator()),
+            weatherClient,
             Clock.fixed(TestWalks.START, ZoneOffset.UTC));
   }
 
   @Test
   void testCreateStoresWalkWithResultAndTrack() {
     // Arrange
+    when(weatherClient.bonusFor(any(), any(), any())).thenReturn("NONE");
     when(scoreClient.score(any())).thenReturn(TestWalks.scored());
     when(repository.save(any(Walk.class))).thenAnswer(call -> call.getArgument(0));
 
@@ -159,5 +163,19 @@ class WalkServiceUnitTest {
         .status(WalkStatus.SCORED)
         .streets(List.of())
         .build();
+  }
+
+  @Test
+  void testCreateAsksTheWeatherBonusAndPassesItToTheScoreService() {
+    when(weatherClient.bonusFor(any(), any(), any())).thenReturn("RAIN");
+    when(scoreClient.score(any())).thenReturn(TestWalks.scored());
+    when(repository.save(any(Walk.class))).thenAnswer(call -> call.getArgument(0));
+
+    WalkResponse response = service.create("p1", TestWalks.walk(null, 5));
+
+    ArgumentCaptor<ScoreWalkRequest> sent = ArgumentCaptor.forClass(ScoreWalkRequest.class);
+    verify(scoreClient).score(sent.capture());
+    assertEquals("RAIN", sent.getValue().weatherBonus());
+    assertEquals("RAIN", response.weatherBonus());
   }
 }

@@ -4,6 +4,8 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -60,7 +62,24 @@ class WalkControllerIT extends AbstractIT {
         .andExpect(jsonPath("$.distanceMeters").value(480))
         .andExpect(jsonPath("$.streets[0].conquered").value(true))
         .andExpect(jsonPath("$.track", hasSize(4)))
-        .andExpect(jsonPath("$.track[0][0]").value(5.17));
+        .andExpect(jsonPath("$.track[0][0]").value(5.17))
+        .andExpect(jsonPath("$.weatherBonus").value("NONE"));
+  }
+
+  @Test
+  void testRainBonusIsStoredAndSentToTheScoreService() throws Exception {
+    when(weatherClient.bonusFor(any(), any(), any())).thenReturn("RAIN");
+    when(scoreClient.score(any())).thenReturn(TestWalks.scored());
+
+    mockMvc
+        .perform(
+            post("/api/walks")
+                .header("X-Player-Id", PLAYER_A)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(TestWalks.walk("Regenwandeling", 4))))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.weatherBonus").value("RAIN"));
+    verify(scoreClient).score(argThat(request -> "RAIN".equals(request.weatherBonus())));
   }
 
   @Test
