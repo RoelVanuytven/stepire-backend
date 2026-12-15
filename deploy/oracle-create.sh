@@ -14,7 +14,13 @@
 # Dan komt er eerst een nieuwe VM naast de oude; pas als de nieuwe antwoordt, verdwijnt de oude.
 # Let op: de nieuwe server heeft een ander IP-adres en dus een ander adres, en begint met een
 # lege databank en nieuwe geheimen.
-# Alles blijft binnen Always Free: 1 OCPU en 6 GB op een ARM-VM (VM.Standard.A1.Flex).
+#
+# Gratis blijven (Always Free, sinds 15 juni 2026): hoogstens 2 OCPU en 12 GB voor ALLE ARM-VM's
+# samen (VM.Standard.A1.Flex). Een nieuwe VM krijgt standaard 2 OCPU en 12 GB (nodig voor k3s met
+# Prometheus en Grafana); kiezen kan met OCPUS=1 MEMORY=6. Het script weigert als het samen met
+# de bestaande ARM-VM's boven de gratis grens zou gaan. Vervangen (REPLACE=1) kan dus enkel als
+# de oude VM eerst kleiner gemaakt wordt (deploy/oracle-resize.sh met OCPUS=1 MEMORY=6) en de
+# nieuwe ook 1 OCPU en 6 GB krijgt; daarna de nieuwe vergroten en switch-to-k3s.sh draaien.
 # Er staan geen geheimen in dit script; de server maakt die zelf aan (zie cloud-init.yaml).
 set -euo pipefail
 
@@ -23,6 +29,10 @@ NAME=stepire
 SHAPE=VM.Standard.A1.Flex
 COMPARTMENT="${OCI_TENANCY:?Start dit script in de Cloud Shell van Oracle (OCI_TENANCY ontbreekt)}"
 REPLACE="${REPLACE:-0}"
+OCPUS="${OCPUS:-2}"
+MEMORY="${MEMORY:-12}"
+FREE_OCPUS=2
+FREE_MEMORY=12
 
 # Geeft het id terug van iets dat al bestaat, of niets.
 find_id() {
@@ -86,7 +96,7 @@ if [ ! -f "$KEY" ]; then
   ssh-keygen -q -t rsa -b 4096 -N "" -f "$KEY" -C stepire-cloudshell
 fi
 
-echo "6/6 De VM aanmaken (1 OCPU, 6 GB, Always Free)"
+echo "6/6 De VM aanmaken ($OCPUS OCPU, $MEMORY GB, Always Free)"
 INSTANCE="$(find_id oci compute instance list --compartment-id "$COMPARTMENT" \
   --display-name "$NAME-server" --lifecycle-state RUNNING)"
 OLD_INSTANCE=""
@@ -96,6 +106,19 @@ if [ -n "$INSTANCE" ] && [ "$REPLACE" = "1" ]; then
   INSTANCE=""
 fi
 if [ -z "$INSTANCE" ]; then
+  # Gratis grens: wat gebruiken de bestaande ARM-VM's (niet verwijderd) al?
+  read -r USED_OCPUS USED_MEMORY < <(
+    oci compute instance list --compartment-id "$COMPARTMENT" --all \
+      --query "data[?shape=='$SHAPE' && \"lifecycle-state\"!='TERMINATED'].[\"shape-config\".ocpus, \"shape-config\".\"memory-in-gbs\"]" \
+      --output json \
+      | python3 -c 'import json,sys; d=json.load(sys.stdin) or []; print(sum(r[0] for r in d), sum(r[1] for r in d))'
+  )
+  if ! python3 -c "import sys; sys.exit(0 if $USED_OCPUS + $OCPUS <= $FREE_OCPUS and $USED_MEMORY + $MEMORY <= $FREE_MEMORY else 1)"; then
+    echo "GEWEIGERD: de ARM-VM's gebruiken al $USED_OCPUS OCPU en $USED_MEMORY GB; met deze nieuwe"
+    echo "VM ($OCPUS OCPU, $MEMORY GB) samen meer dan $FREE_OCPUS OCPU / $FREE_MEMORY GB = niet meer gratis."
+    echo "Maak de bestaande VM eerst kleiner (deploy/oracle-resize.sh) of kies OCPUS=1 MEMORY=6."
+    exit 1
+  fi
   ADS="$(oci iam availability-domain list --compartment-id "$COMPARTMENT" --query 'data[].name' --raw-output \
     | tr -d '[]", ' | grep -v '^$')"
   # Lukt het niet meteen (zie hieronder), dan proberen we het vanzelf opnieuw.
@@ -103,7 +126,7 @@ if [ -z "$INSTANCE" ]; then
     for AD in $ADS; do
       if INSTANCE="$(oci compute instance launch --compartment-id "$COMPARTMENT" \
         --availability-domain "$AD" --shape "$SHAPE" \
-        --shape-config '{"ocpus":1,"memoryInGBs":6}' --image-id "$IMAGE" --subnet-id "$SUBNET" \
+        --shape-config "{\"ocpus\":$OCPUS,\"memoryInGBs\":$MEMORY}" --image-id "$IMAGE" --subnet-id "$SUBNET" \
         --assign-public-ip true --display-name "$NAME-server" --user-data-file "$CLOUD_INIT" \
         --ssh-authorized-keys-file "$KEY.pub" \
         --wait-for-state RUNNING --query 'data.id' --raw-output 2> /tmp/stepire-launch.err)"; then

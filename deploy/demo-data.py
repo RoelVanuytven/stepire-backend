@@ -37,6 +37,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 COMPOSE = ["docker", "compose", "-f", "/opt/stepire/docker-compose.prod.yml"]
+KUBECTL = ["k3s", "kubectl", "-n", "stepire"]
 PORTS = {"auth-service": 8081, "map-service": 8082, "walk-service": 8084, "score-service": 8085,
          "weather-service": 8086, "group-service": 8087}
 BRUSSELS = ZoneInfo("Europe/Brussels")
@@ -68,8 +69,21 @@ RIVAL_WALKS = {
 }
 
 
+def on_k3s():
+    """Draait de server op k3s (sinds fase 6) in plaats van Docker Compose?"""
+    try:
+        with open("/opt/stepire/mode", encoding="utf-8") as file:
+            return file.read().strip() == "k3s"
+    except OSError:
+        return False
+
+
 def base_url(service):
-    """Het interne adres van een service: het IP van de container (zoals in de rooktest)."""
+    """Het interne adres van een service: ClusterIP in k3s, IP van de container in Docker."""
+    if on_k3s():
+        ip = subprocess.run(KUBECTL + ["get", "svc", service, "-o", "jsonpath={.spec.clusterIP}"],
+                            capture_output=True, text=True, check=True).stdout.strip()
+        return f"http://{ip}:{PORTS[service]}"
     container = subprocess.run(COMPOSE + ["ps", "-q", service], capture_output=True, text=True,
                                check=True).stdout.strip()
     ip = subprocess.run(
@@ -103,9 +117,10 @@ def meters(a, b):
 
 def sql(query):
     """Eén query op `stepire_auth`; geeft de rijen als lijsten van tekst."""
+    runner = KUBECTL + ["exec", "-i", "mysql-0", "--"] if on_k3s() else \
+        COMPOSE + ["exec", "-T", "mysql-auth"]
     out = subprocess.run(
-        COMPOSE + ["exec", "-T", "mysql-auth", "sh", "-c",
-         'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -B stepire_auth 2>/dev/null'],
+        runner + ["sh", "-c", 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -B stepire_auth 2>/dev/null'],
         input=query, capture_output=True, text=True, check=True).stdout
     return [line.split("\t") for line in out.splitlines() if line]
 
