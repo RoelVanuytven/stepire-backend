@@ -28,6 +28,9 @@ api-gateway :8083   (enige ingang: controleert het token en de snelheidsgrens, v
     `-- /groups/**    --> group-service   :8087 --> MySQL  (groepen, leden)
 ```
 
+Monitoring: Prometheus haalt elke 15 seconden `/actuator/prometheus` op bij elke service; Grafana
+toont het in dashboards. Op de server draait alles in k3s (zie *Online* hieronder).
+
 ## Services
 
 | Service | Poort | Databank | Taak | Status |
@@ -261,16 +264,39 @@ de ARM-server draaien.
 De backend staat online op **<https://152-70-59-254.sslip.io>** (probeer
 [`/auth/status`](https://152-70-59-254.sslip.io/auth/status)).
 
-De backend draait op een gratis ARM-VM met Docker Compose, achter Caddy met HTTPS. De server
-werkt zichzelf elke 5 minuten bij (nieuwe images en nieuwe serverbestanden). Alles staat in [`deploy/`](deploy/README.md).
+De backend draait op een gratis ARM-VM (2 OCPU, 12 GB) met **k3s** (Kubernetes), achter Caddy met
+HTTPS. De server werkt zichzelf elke 5 minuten bij (nieuwe images en nieuwe manifesten). Alles
+staat in [`deploy/`](deploy/README.md) en [`deploy/k8s/`](deploy/k8s/README.md).
+
+| Wat | Waar |
+|-----|------|
+| API (gateway, NodePort 30083) | `https://152-70-59-254.sslip.io/...` |
+| Grafana (NodePort 30300, met login) | `https://152-70-59-254.sslip.io/grafana/` |
+| Prometheus, services, databanken | enkel binnen de cluster (ClusterIP) |
+
+### Hoe monitoring werkt
+
+1. Elke service toont haar meetwaarden op `/actuator/prometheus` (Micrometer): verzoeken met
+   responstijd, fouten, JVM-geheugen. De gateway doet dat op een aparte poort 9083, zodat ze
+   niet via het internet te zien zijn.
+2. De weather-service meet ook elke weerbron: duur en fouten per aanvraag
+   (`stepire_weather_source_seconds`) en welke bron het antwoord gaf, ook de reserve
+   (`stepire_weather_answers_total`).
+3. Prometheus (in de cluster) haalt alles elke 15 seconden op en bewaart het 15 dagen.
+4. Grafana toont 9 dashboards: een overzicht, één per service en één voor de weerbronnen.
 
 ## Uitbreidingen (extra's van de opdracht)
 
-Klaar: eigen auth-service met JWT in plaats van GCP OAuth2 (2.3); rate limiting op de gateway
-met Redis, per speler en per IP-adres (2.5).
+Allemaal klaar (+75%):
 
-Gepland: Kubernetes-manifesten (2.2) met ClusterIP en NodePort (2.2.2), Prometheus (2.2.1) en
-Grafana (2.2.1.1).
+| Extra | Hoe |
+|-------|-----|
+| 2.2 Kubernetes-manifesten | `deploy/k8s/` (kustomize), draait met k3s op de Oracle-VM |
+| 2.2.1 Prometheus | `/actuator/prometheus` op elke service, Prometheus in de cluster |
+| 2.2.1.1 Grafana | 9 dashboards, enkel met login |
+| 2.2.2 ClusterIP en NodePort | NodePort voor de gateway en Grafana (achter Caddy), ClusterIP voor al de rest |
+| 2.3 Eigen auth-service | JWT in plaats van GCP OAuth2 |
+| 2.5 Rate limiting | `RequestRateLimiter` met Redis, per speler en per IP-adres, 429 in de vaste foutvorm |
 
 ## Meewerken
 

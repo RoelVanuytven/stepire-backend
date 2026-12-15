@@ -184,7 +184,8 @@ def main():
         status, _ = call("DELETE", url)
         check(status == 204, f"verwijderd ({status}) {url.split('/api/')[1]}")
     status, totals = call("GET", totals_url)
-    check(totals == {"empireMeters": 0, "points": 0}, "totalen zijn terug 0")
+    check(totals and totals["empireMeters"] == 0 and totals["points"] == 0,
+          f"totalen zijn terug 0 ({totals})")
     status, owners = call("POST", owners_url, {"streetIds": [street["streetId"]]})
     check(not any(o["playerId"] == player for o in owners or []), "de straat is weer vrij")
     status, walks = call("GET", f"{urls['walk-service']}/api/walks", player=player)
