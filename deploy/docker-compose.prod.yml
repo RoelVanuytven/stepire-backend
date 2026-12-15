@@ -67,6 +67,7 @@ services:
       SCORE_SERVICE_BASEURL: score-service:8085
       WALK_SERVICE_BASEURL: walk-service:8084
       GROUP_SERVICE_BASEURL: group-service:8087
+      MAP_SERVICE_BASEURL: map-service:8082
       JAVA_TOOL_OPTIONS: -Xmx384m
 
   # Straten en deelgemeenten. Eigen databank (stepire_map) in dezelfde MySQL-server: een

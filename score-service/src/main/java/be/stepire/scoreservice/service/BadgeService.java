@@ -56,10 +56,12 @@ public class BadgeService {
             3),
         badge("SCHATZOEKER", "Schatzoeker", "Vind 5 schatkisten", stats.getTreasures(), 5),
         badge(
-            "GOUDZOEKER",
-            "Goudzoeker",
-            "Wandel in een gouden straat",
-            stats.getGoldenStreets(),
+            "GOUDZOEKER", "Goudzoeker", "Wandel in een gouden straat", stats.getGoldenStreets(), 1),
+        badge(
+            "GESCHIEDSCHRIJVER",
+            "Geschiedschrijver",
+            "Laat een straatverhaal goedkeuren",
+            stats.getStoriesApproved() == null ? 0 : stats.getStoriesApproved(),
             1));
   }
 

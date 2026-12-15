@@ -44,9 +44,9 @@ toont het in dashboards. Op de server draait alles in k3s (zie *Online* hieronde
 |---------|-------|----------|------|--------|
 | api-gateway | 8083 | – | Enige ingang, controleert tokens, routes naar de services | draait |
 | auth-service | 8081 | MySQL | Accounts, inloggen, tokens (eigen auth), eigen profiel, spelersnaam melden | draait |
-| map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel; lusplanner; gemeente downloaden (offline) | draait |
+| map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel; lusplanner; gemeente downloaden (offline); straatverhalen en jarige straten (OpenStreetMap, Wikidata, Wikipedia) | draait |
 | walk-service | 8084 | MongoDB | Wandelingen en GPS-sporen; eigen wandelingen beheren | draait |
-| score-service | 8085 | MySQL + Redis | Punten met puntenopbouw, eigenaar per straat, rankings (Redis), meldingen, 1%-regel en schild, schatkist, badges, gouden straten | draait |
+| score-service | 8085 | MySQL + Redis | Punten met puntenopbouw, eigenaar per straat, rankings (Redis), meldingen, 1%-regel en schild, schatkist, badges, gouden en jarige straten | draait |
 | weather-service | 8086 | Redis (cache) | Weerbonus: regen (LibreWXR, reserve OPERA), vrieskou (MET Norway, reserve OpenWeatherMap); radarbeeld voor de kaart | draait |
 | group-service | 8087 | MySQL | Groepen (CRUD, zoeken, aansluiten, verlaten), groepswandelingen met code en aanwezigheid, verenigingsranking | draait |
 
@@ -67,6 +67,8 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | GET | `/map/streets?bbox=minLon,minLat,maxLon,maxLat` | ja | Straten in een gebied (hoogstens ±7 x 7 km), met naam en kleur van de eigenaar |
 | GET | `/map/municipalities/{municipalityId}/streets` | ja | Alle straten van één gemeente (Download mijn gemeente, offline) |
 | GET | `/map/loops?lat=&lon=&km=` | ja | Lusplanner: hoogstens 3 lussen rond een plaats, met verwachte punten |
+| GET | `/map/streets/{streetId}/story` | ja | Straatverhaal: naar wie de straat genoemd is (op slot tot je er wandelde) |
+| POST | `/map/streets/{streetId}/story-suggestions` | ja | Zelf voorstellen naar wie de straat genoemd is (een beheerder keurt goed) |
 | POST | `/walks` | ja | Wandeling doorsturen; geeft punten en veroverde straten |
 | GET | `/walks?q=&sort=date\|points` | ja | Eigen wandelingen, zoeken op naam, sorteren |
 | GET | `/walks/{walkId}` | ja | Eén eigen wandeling met spoor |
@@ -77,7 +79,7 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | GET | `/weather/radar` | ja | Het nieuwste radarbeeld (LibreWXR) als kaarttegels |
 | GET | `/notifications` | ja | Jouw meldingen (straat verloren, schild, schatkist …), nieuwste eerst |
 | POST | `/notifications/read` | ja | Alle meldingen als gelezen markeren |
-| GET | `/badges` | ja | Jouw 9 badges, behaald of niet, met je vordering |
+| GET | `/badges` | ja | Jouw 10 badges, behaald of niet, met je vordering |
 | GET | `/treasure?lat=&lon=` | ja | Jouw schatkist van vandaag (1 per dag, +50) |
 | GET | `/groups?q=&mine=` | ja | Groepen zoeken op naam, of enkel de eigen groepen |
 | POST | `/groups` | ja | Groep aanmaken (jij wordt eigenaar en lid) |
@@ -93,7 +95,7 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | POST | `/group-walks/{groupWalkId}/ping` | ja | Je plaats tijdens een groepswandeling (om de minuut) |
 | POST | `/group-walks/{groupWalkId}/end` | ja | Groepswandeling afsluiten (enkel wie ze startte) |
 
-Samen **36 endpoints via de gateway: 18 GET, 11 POST, 3 PUT, 4 DELETE** (opdracht: minstens 3 GET
+Samen **38 endpoints via de gateway: 19 GET, 12 POST, 3 PUT, 4 DELETE** (opdracht: minstens 3 GET
 en 2 POST). Alle paden kunnen 429 geven (rate limiting).
 
 ### Hoe inloggen werkt
@@ -226,8 +228,9 @@ Radardata © LibreWXR (CC-BY-4.0) en EUMETNET OPERA; weerdata © MET Norway (CC-
 
 ### Could-items
 
-- **Badges** (score-service, tabel `player_stats`): 9 badges (Ontdekker, Veroveraar, Straatkenner,
-  Trouw, Regenridder, IJsbeer, Ploegspeler, Schatzoeker, Goudzoeker) met je vordering.
+- **Badges** (score-service, tabel `player_stats`): 10 badges (Ontdekker, Veroveraar, Straatkenner,
+  Trouw, Regenridder, IJsbeer, Ploegspeler, Schatzoeker, Goudzoeker, Geschiedschrijver) met je
+  vordering.
 - **Gouden straat**: elke dag is ongeveer 1 op 150 straten goud en telt x3. Welke straten, volgt
   uit een vaste rekensom op `streetId` en de datum, in de map- én de score-service, zodat beide
   hetzelfde zien zonder iets uit te wisselen (instelling `golden-every`).
@@ -235,6 +238,17 @@ Radardata © LibreWXR (CC-BY-4.0) en EUMETNET OPERA; weerdata © MET Norway (CC-
   (Koning).
 - **Radar** (`GET /weather/radar`): het nieuwste beeld van LibreWXR als tegeladres voor de kaart.
 - **Meldknop** (`POST /players/report`, tabel `player_report`): een ongepaste spelersnaam melden.
+- **Straatverhalen en jarige straten** (map-service, sinds 0.13.0): elke dag leest de map-service
+  uit OpenStreetMap naar wie of wat een straat genoemd is (`name:etymology:wikidata`, of enkel de
+  tekst `name:etymology`), zoekt die naamgever op bij Wikidata (geboorte- en sterfdag, feestdag van
+  een heilige, datum van een gebeurtenis) en neemt de inleiding van Wikipedia over (tabellen
+  `street_story`, `story_date`). Het verhaal is te lezen zodra je de straat gewandeld hebt. Op de
+  verjaardag telt de straat x3, bij een rond jubileum (100, 150, 200 … jaar) x5; goud en jarig
+  tellen niet samen. Wie in de gemeente punten heeft, krijgt de dag voor een jubileum een melding.
+  Heeft een straat geen verhaal, dan opent de app MapComplete (thema etymologie) om OpenStreetMap
+  aan te vullen, of stel je het zelf voor (tabel `story_suggestion`); een beheerder keurt goed met
+  `deploy/story-suggestions.py`, waarna je de badge Geschiedschrijver krijgt. De app schrijft zelf
+  nooit naar OpenStreetMap.
 
 ### Offline
 

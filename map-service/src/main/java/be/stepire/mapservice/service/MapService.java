@@ -4,6 +4,7 @@ import be.stepire.mapservice.dto.GeoBounds;
 import be.stepire.mapservice.dto.MunicipalityLength;
 import be.stepire.mapservice.dto.MunicipalityResponse;
 import be.stepire.mapservice.dto.OwnerInfo;
+import be.stepire.mapservice.dto.StreetDates;
 import be.stepire.mapservice.dto.StreetResponse;
 import be.stepire.mapservice.exception.MunicipalityNotFoundException;
 import be.stepire.mapservice.mapper.MunicipalityMapper;
@@ -35,6 +36,7 @@ public class MapService {
   private final StreetMapper streetMapper;
   private final OwnerClient ownerClient;
   private final GoldenStreetChecker goldenStreetChecker;
+  private final StreetAnniversaries anniversaries;
 
   /**
    * De gemeenten waarvan de straten ingeladen zijn, elk met haar deelgemeenten.
@@ -70,10 +72,11 @@ public class MapService {
   public List<StreetResponse> getStreets(String bbox) {
     List<Street> streets = findStreets(bbox);
     Map<String, String> provinces = provinceIds();
-    Map<String, OwnerInfo> owners =
-        ownerClient.owners(streets.stream().map(Street::getStreetId).toList());
+    List<String> ids = streets.stream().map(Street::getStreetId).toList();
+    Map<String, OwnerInfo> owners = ownerClient.owners(ids);
+    Map<String, StreetDates> dates = anniversaries.forStreets(ids);
     return streets.stream()
-        .map(street -> toResponse(street, owners.get(street.getStreetId()), provinces))
+        .map(street -> toResponse(street, owners.get(street.getStreetId()), provinces, dates))
         .toList();
   }
 
@@ -87,7 +90,10 @@ public class MapService {
   @Transactional(readOnly = true)
   public List<StreetResponse> getStreetsWithoutOwners(String bbox) {
     Map<String, String> provinces = provinceIds();
-    return findStreets(bbox).stream().map(street -> toResponse(street, null, provinces)).toList();
+    List<Street> streets = findStreets(bbox);
+    Map<String, StreetDates> dates =
+        anniversaries.forStreets(streets.stream().map(Street::getStreetId).toList());
+    return streets.stream().map(street -> toResponse(street, null, provinces, dates)).toList();
   }
 
   /**
@@ -109,21 +115,29 @@ public class MapService {
     }
     List<Street> streets = streetRepository.findByMunicipality(municipalityId);
     Map<String, String> provinces = provinceIds();
-    Map<String, OwnerInfo> owners =
-        ownerClient.owners(streets.stream().map(Street::getStreetId).toList());
+    List<String> ids = streets.stream().map(Street::getStreetId).toList();
+    Map<String, OwnerInfo> owners = ownerClient.owners(ids);
+    Map<String, StreetDates> dates = anniversaries.forStreets(ids);
     return streets.stream()
-        .map(street -> toResponse(street, owners.get(street.getStreetId()), provinces))
+        .map(street -> toResponse(street, owners.get(street.getStreetId()), provinces, dates))
         .toList();
   }
 
-  private StreetResponse toResponse(Street street, OwnerInfo owner, Map<String, String> provinces) {
+  private StreetResponse toResponse(
+      Street street,
+      OwnerInfo owner,
+      Map<String, String> provinces,
+      Map<String, StreetDates> dates) {
     String municipalityId =
         street.getDistrict() == null ? null : street.getDistrict().getMunicipalityId();
+    StreetDates streetDates = dates.get(street.getStreetId());
     return streetMapper.toResponse(
         street,
         owner,
         municipalityId == null ? null : provinces.get(municipalityId),
-        goldenStreetChecker.isGoldenToday(street.getStreetId()));
+        goldenStreetChecker.isGoldenToday(street.getStreetId()),
+        anniversaries.birthdayToday(streetDates),
+        streetDates);
   }
 
   /** Per gemeente haar provincie (een handvol gemeenten: telkens opnieuw lezen is goedkoop). */

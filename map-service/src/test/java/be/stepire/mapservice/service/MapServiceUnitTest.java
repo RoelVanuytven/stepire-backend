@@ -17,7 +17,9 @@ import be.stepire.mapservice.model.Municipality;
 import be.stepire.mapservice.model.Street;
 import be.stepire.mapservice.repository.DistrictRepository;
 import be.stepire.mapservice.repository.MunicipalityRepository;
+import be.stepire.mapservice.repository.StoryDateRepository;
 import be.stepire.mapservice.repository.StreetRepository;
+import be.stepire.mapservice.repository.StreetStoryRepository;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +37,8 @@ class MapServiceUnitTest {
   @Mock private DistrictRepository districtRepository;
   @Mock private StreetRepository streetRepository;
   @Mock private OwnerClient ownerClient;
+  @Mock private StreetStoryRepository storyRepository;
+  @Mock private StoryDateRepository dateRepository;
 
   private MapService mapService;
 
@@ -49,7 +53,9 @@ class MapServiceUnitTest {
             new MunicipalityMapper(),
             new StreetMapper(),
             ownerClient,
-            new GoldenStreetChecker(Clock.systemUTC(), 0));
+            new GoldenStreetChecker(Clock.systemUTC(), 0),
+            new StreetAnniversaries(
+                storyRepository, dateRepository, new StoryCalendar(), Clock.systemUTC()));
   }
 
   @Test

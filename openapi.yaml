@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.12.0
+  version: 0.13.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -205,6 +205,78 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "401":
           description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /map/streets/{streetId}/story:
+    get:
+      tags: [map]
+      summary: Het straatverhaal van een straat
+      description: >
+        Naar wie of wat de straat genoemd is, uit OpenStreetMap (`name:etymology:wikidata`) met
+        Wikidata (geboorte-, sterf- of feestdag) en Wikipedia (tekst), of uit een goedgekeurd
+        voorstel van een speler. Het verhaal is enkel te lezen als je al eens in de straat wandelde
+        (status UNLOCKED); anders LOCKED zonder tekst. Zonder verhaal: NONE, met een link naar
+        MapComplete (thema etymologie) om het aan te vullen. Sinds 0.13.0.
+      parameters:
+        - { name: streetId, in: path, required: true, schema: { type: string, example: balen-balen-pieter-coutereelstraat } }
+      responses:
+        "200":
+          description: Het verhaal (of waarom het er (nog) niet is)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StreetStoryResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Onbekende straat (STREET_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /map/streets/{streetId}/story-suggestions:
+    post:
+      tags: [map]
+      summary: Een voorstel voor het straatverhaal
+      description: >
+        Een speler zegt naar wie of wat de straat genoemd is. Een beheerder keurt het goed of af
+        (script op de server); bij goedkeuring wordt het het verhaal van de straat en krijgt de
+        speler een melding en de badge Geschiedschrijver. Eén open voorstel per speler per straat.
+        Sinds 0.13.0.
+      parameters:
+        - { name: streetId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StorySuggestionRequest" }
+      responses:
+        "201":
+          description: Voorstel bewaard, wacht op goedkeuring
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StorySuggestionResponse" }
+        "400":
+          description: Ongeldige invoer (VALIDATION_ERROR)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: Geen of ongeldig token (UNAUTHORIZED)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Onbekende straat (STREET_NOT_FOUND)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: Je hebt al een voorstel voor deze straat dat nog wacht (SUGGESTION_EXISTS)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -1032,6 +1104,85 @@ components:
           description: >-
             Vandaag een gouden straat: x3 punten (sinds 0.12.0). Elke dag ±1 op 150 straten, een
             vaste rekensom op streetId en datum (Europe/Brussels).
+        birthday:
+          type: object
+          allOf: [{ $ref: "#/components/schemas/StreetBirthday" }]
+          nullable: true
+          description: Vandaag jarig (verjaardag, sterfdag, feestdag van wie of wat de straat haar naam gaf); anders null
+        anniversaries:
+          type: array
+          nullable: true
+          description: >
+            Alle data waarop de straat jarig is (enkel maand, dag en jaar; de score-service rekent
+            er de x3 of x5 mee uit voor de dag van de wandeling). Null als de straat geen verhaal
+            met data heeft. Sinds 0.13.0.
+          items:
+            type: object
+            required: [month, day]
+            properties:
+              kind: { type: string, enum: [GEBOORTE, STERFDAG, FEESTDAG, GEBEURTENIS] }
+              month: { type: integer }
+              day: { type: integer }
+              year: { type: integer, nullable: true }
+    StreetBirthday:
+      type: object
+      description: De straat is vandaag jarig (sinds 0.13.0)
+      required: [title, kind, multiplier]
+      properties:
+        title: { type: string, description: Naar wie of wat de straat genoemd is, example: Pieter Coutereel }
+        kind: { type: string, enum: [GEBOORTE, STERFDAG, FEESTDAG, GEBEURTENIS] }
+        years: { type: integer, nullable: true, description: Hoeveel jaar geleden (null bij een feestdag), example: 200 }
+        multiplier: { type: integer, description: "3, of 5 bij een rond jubileum (100, 150, 200 … jaar)", example: 5 }
+    StoryDate:
+      type: object
+      required: [kind, month, day, label]
+      properties:
+        kind: { type: string, enum: [GEBOORTE, STERFDAG, FEESTDAG, GEBEURTENIS] }
+        month: { type: integer, minimum: 1, maximum: 12, example: 3 }
+        day: { type: integer, minimum: 1, maximum: 31, example: 19 }
+        year: { type: integer, nullable: true, example: 1826 }
+        label: { type: string, example: "geboren op 19 maart 1826" }
+    StreetStoryResponse:
+      type: object
+      required: [streetId, streetName, status, dates, suggestUrl]
+      properties:
+        streetId: { type: string }
+        streetName: { type: string, example: Pieter Coutereelstraat }
+        status:
+          type: string
+          enum: [UNLOCKED, LOCKED, NONE]
+          description: >
+            UNLOCKED = je wandelde hier al, alles is zichtbaar; LOCKED = er is een verhaal, wandel
+            de straat om het te lezen (enkel de titel); NONE = nog geen verhaal
+        title: { type: string, nullable: true, example: Pieter Coutereel }
+        description: { type: string, nullable: true, example: Vlaams dichter }
+        text: { type: string, nullable: true, description: Inleiding van Wikipedia of de uitleg uit het voorstel }
+        wikipediaUrl: { type: string, nullable: true }
+        source: { type: string, nullable: true, enum: [OPENSTREETMAP, VOORSTEL] }
+        dates:
+          type: array
+          description: Verjaardag, sterfdag, feestdag of datum van de gebeurtenis (enkel bij UNLOCKED)
+          items: { $ref: "#/components/schemas/StoryDate" }
+        birthday:
+          type: object
+          allOf: [{ $ref: "#/components/schemas/StreetBirthday" }]
+          nullable: true
+        suggestUrl: { type: string, description: MapComplete (thema etymologie) op deze straat, example: "https://mapcomplete.org/etymology?z=18&lat=51.17&lon=5.17" }
+    StorySuggestionRequest:
+      type: object
+      required: [namedAfter]
+      properties:
+        namedAfter: { type: string, minLength: 3, maxLength: 120, example: Pieter Coutereel }
+        wikidataId: { type: string, nullable: true, pattern: "^Q[1-9][0-9]{0,10}$", example: Q2183476 }
+        note: { type: string, nullable: true, maxLength: 500 }
+    StorySuggestionResponse:
+      type: object
+      required: [suggestionId, streetId, status, createdAt]
+      properties:
+        suggestionId: { type: integer, format: int64 }
+        streetId: { type: string }
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED] }
+        createdAt: { type: string, format: date-time }
     GpsPoint:
       type: object
       required: [lat, lon, time, accuracyMeters]
@@ -1126,6 +1277,7 @@ components:
             treasurePoints: { type: integer, nullable: true, description: "Schatkist gevonden (+50, sinds 0.8.0)", example: 0 }
             groupPoints: { type: integer, nullable: true, description: "Extra van de groepsbonus (sinds 0.9.0)", example: 0 }
             goldenPoints: { type: integer, nullable: true, description: "Extra voor een gouden straat, x3 (sinds 0.12.0)", example: 0 }
+            birthdayPoints: { type: integer, nullable: true, description: "Extra voor een jarige straat, x3 of x5 bij een rond jubileum; telt niet samen met goud, de grootste wint (sinds 0.13.0)", example: 0 }
         groupSize:
           type: integer
           nullable: true
@@ -1181,7 +1333,7 @@ components:
       required: [notificationId, type, text, createdAt, read]
       properties:
         notificationId: { type: integer, format: int64 }
-        type: { type: string, enum: [STREET_LOST, STREETS_DECAYED, SHIELD_EARNED, SHIELD_USED, TREASURE_FOUND] }
+        type: { type: string, enum: [STREET_LOST, STREETS_DECAYED, SHIELD_EARNED, SHIELD_USED, TREASURE_FOUND, JUBILEE_TOMORROW, STORY_APPROVED, STORY_REJECTED] }
         text: { type: string, example: "Fien heeft de Middenstraat veroverd. Pak ze terug!" }
         streetId: { type: string, nullable: true, example: balen-wezel-middenstraat }
         streetName: { type: string, nullable: true, example: Middenstraat }
@@ -1255,7 +1407,7 @@ components:
       type: object
       required: [badgeId, name, description, earned, progress, target]
       properties:
-        badgeId: { type: string, enum: [ONTDEKKER, VEROVERAAR, STRAATKENNER, TROUW, REGENRIDDER, IJSBEER, PLOEGSPELER, SCHATZOEKER, GOUDZOEKER] }
+        badgeId: { type: string, enum: [ONTDEKKER, VEROVERAAR, STRAATKENNER, TROUW, REGENRIDDER, IJSBEER, PLOEGSPELER, SCHATZOEKER, GOUDZOEKER, GESCHIEDSCHRIJVER] }
         name: { type: string, example: Ontdekker }
         description: { type: string, example: Wandel in 25 verschillende straten }
         earned: { type: boolean }

@@ -47,6 +47,17 @@ public class NotificationMapper {
               + " 1%-regel.";
       case SHIELD_USED -> "Je schild beschermde je gisteren tegen de 1%-regel.";
       case TREASURE_FOUND -> "Schatkist gevonden in " + street + ": +" + points + " punten!";
+      case JUBILEE_TOMORROW ->
+          "Morgen "
+              + (event.getDetail() == null ? "is " + street + " jarig" : event.getDetail())
+              + ". Wandel dan door "
+              + street
+              + " voor x"
+              + (points == 0 ? 5 : points)
+              + " punten!";
+      case STORY_APPROVED ->
+          "Je straatverhaal voor " + street + " is goedgekeurd. Bedankt, geschiedschrijver!";
+      case STORY_REJECTED -> "Je voorstel voor " + street + " werd niet goedgekeurd.";
     };
   }
 

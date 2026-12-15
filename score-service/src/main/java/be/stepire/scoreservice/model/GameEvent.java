@@ -53,8 +53,12 @@ public class GameEvent {
   @Column(name = "other_player_id", length = 36)
   private String otherPlayerId;
 
-  /** Punten erbij of eraf, of null. */
+  /** Punten erbij of eraf (bij een jubileum: de vermenigvuldiger), of null. */
   private Integer points;
+
+  /** Extra uitleg, bv. "200 jaar geleden geboren: Pieter Coutereel", of null. */
+  @Column(length = 300)
+  private String detail;
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;

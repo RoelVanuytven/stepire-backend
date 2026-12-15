@@ -46,6 +46,36 @@ public class GameEventService {
   }
 
   /**
+   * Bewaart een melding met extra uitleg.
+   *
+   * @param playerId voor wie
+   * @param type soort melding
+   * @param streetId de straat
+   * @param streetName naam van de straat
+   * @param points punten of vermenigvuldiger, of null
+   * @param detail extra uitleg
+   */
+  public void addWithDetail(
+      String playerId,
+      GameEventType type,
+      String streetId,
+      String streetName,
+      Integer points,
+      String detail) {
+    eventRepository.save(
+        GameEvent.builder()
+            .playerId(playerId)
+            .type(type)
+            .streetId(streetId)
+            .streetName(streetName)
+            .points(points)
+            .detail(detail)
+            .createdAt(clock.instant())
+            .read(false)
+            .build());
+  }
+
+  /**
    * Meldt aan de vorige eigenaar dat zijn straat veroverd is.
    *
    * @param loserId de vorige eigenaar

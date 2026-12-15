@@ -10,6 +10,7 @@ package be.stepire.walkservice.dto;
  * @param treasurePoints de schatkist (+50); null bij wandelingen van vóór 0.8.0
  * @param groupPoints extra van de groepsbonus; null bij wandelingen van vóór 0.9.0
  * @param goldenPoints extra voor een gouden straat; null bij wandelingen van vóór 0.12.0
+ * @param birthdayPoints extra voor een jarige straat; null bij wandelingen van vóór 0.13.0
  */
 public record PointsBreakdownResponse(
     int basePoints,
@@ -18,4 +19,5 @@ public record PointsBreakdownResponse(
     int weatherPoints,
     Integer treasurePoints,
     Integer groupPoints,
-    Integer goldenPoints) {}
+    Integer goldenPoints,
+    Integer birthdayPoints) {}

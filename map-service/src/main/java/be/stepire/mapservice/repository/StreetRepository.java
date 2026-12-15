@@ -2,7 +2,9 @@ package be.stepire.mapservice.repository;
 
 import be.stepire.mapservice.dto.MunicipalityLength;
 import be.stepire.mapservice.model.Street;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -47,6 +49,24 @@ public interface StreetRepository extends JpaRepository<Street, Long> {
    *
    * @param municipalityId sleutel van de gemeente
    */
+  /**
+   * Eén straat met haar deelgemeente.
+   *
+   * @param streetId publieke sleutel
+   * @return de straat, als ze bestaat
+   */
+  @Query("select s from Street s join fetch s.district where s.streetId = :streetId")
+  Optional<Street> findByStreetId(@Param("streetId") String streetId);
+
+  /**
+   * Een reeks straten met hun deelgemeente.
+   *
+   * @param streetIds publieke sleutels
+   * @return de straten die bestaan
+   */
+  @Query("select s from Street s join fetch s.district where s.streetId in :streetIds")
+  List<Street> findByStreetIdIn(@Param("streetIds") Collection<String> streetIds);
+
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(
       "delete from Street s where s.districtId in"

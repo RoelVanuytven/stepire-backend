@@ -1,6 +1,7 @@
 package be.stepire.mapservice.dto;
 
 import com.fasterxml.jackson.annotation.JsonRawValue;
+import java.util.List;
 
 /**
  * Een straat zoals de app ze krijgt.
@@ -18,6 +19,8 @@ import com.fasterxml.jackson.annotation.JsonRawValue;
  * @param ownerColor kleur van de eigenaar als #RRGGBB, of null
  * @param provinceId provincie (slug, bv. antwerpen) voor de rankings
  * @param golden de straat is vandaag goud (x3 punten)
+ * @param birthday de straat is vandaag jarig (x3 of x5), anders null
+ * @param anniversaries alle dagen waarop de straat jarig is, of null
  */
 public record StreetResponse(
     String streetId,
@@ -29,4 +32,6 @@ public record StreetResponse(
     String ownerName,
     String ownerColor,
     String provinceId,
-    boolean golden) {}
+    boolean golden,
+    StreetBirthday birthday,
+    List<Anniversary> anniversaries) {}

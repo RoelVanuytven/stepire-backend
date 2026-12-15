@@ -77,6 +77,17 @@ public interface StreetScoreRepository extends JpaRepository<StreetScore, Long> 
   List<String> findPlayerIdsWithPoints();
 
   /**
+   * Alle spelers met punten in een gemeente (voor de melding van een jubileum).
+   *
+   * @param municipalityId de gemeente
+   * @return hun id's
+   */
+  @Query(
+      "select distinct s.playerId from StreetScore s"
+          + " where s.municipalityId = :municipalityId and s.points > 0")
+  List<String> findPlayerIdsInMunicipality(@Param("municipalityId") String municipalityId);
+
+  /**
    * Punten per speler in één straat.
    *
    * @param streetId de straat
