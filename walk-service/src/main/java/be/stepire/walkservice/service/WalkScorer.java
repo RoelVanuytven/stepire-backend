@@ -48,6 +48,7 @@ public class WalkScorer {
       walk.setDistanceMeters(result.distanceMeters());
       walk.setTotalPoints(result.points());
       walk.setStreets(walkMapper.toStreets(result.streets()));
+      walk.setBreakdown(walkMapper.toBreakdown(result.breakdown()));
       return true;
     } catch (RestClientException ex) {
       log.warn("Punten van wandeling {} later opnieuw: {}", walk.getWalkId(), ex.getMessage());

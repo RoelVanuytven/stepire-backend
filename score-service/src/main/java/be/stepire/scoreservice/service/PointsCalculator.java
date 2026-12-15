@@ -1,6 +1,7 @@
 package be.stepire.scoreservice.service;
 
 import be.stepire.scoreservice.config.ScoreRules;
+import be.stepire.scoreservice.dto.PointsBreakdown;
 import be.stepire.scoreservice.dto.StreetPoints;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -44,16 +45,16 @@ public class PointsCalculator {
     double counted = Math.min(walkedMeters, budget);
     int base = (int) Math.floor(counted / rules.metersPerPoint());
     if (base == 0) {
-      return new StreetPoints(0, 0);
+      return StreetPoints.NONE;
     }
-    double value = base;
-    if (coverage >= rules.fullStreetRatio()) {
-      value *= rules.fullStreetBonus();
-    }
-    if (firstTime) {
-      value *= rules.firstTimeMultiplier();
-    }
-    value *= weatherMultiplier;
-    return new StreetPoints((int) Math.floor(value), (int) Math.round(counted));
+    double full = coverage >= rules.fullStreetRatio() ? base * rules.fullStreetBonus() : base;
+    double discovered = firstTime ? full * rules.firstTimeMultiplier() : full;
+    int total = (int) Math.floor(discovered * weatherMultiplier);
+    int afterFull = (int) Math.floor(full);
+    int afterDiscovery = (int) Math.floor(discovered);
+    PointsBreakdown breakdown =
+        new PointsBreakdown(
+            base, afterFull - base, afterDiscovery - afterFull, total - afterDiscovery);
+    return new StreetPoints(total, (int) Math.round(counted), breakdown);
   }
 }

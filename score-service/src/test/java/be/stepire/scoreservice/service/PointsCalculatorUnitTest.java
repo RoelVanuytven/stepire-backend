@@ -3,6 +3,7 @@ package be.stepire.scoreservice.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import be.stepire.scoreservice.config.ScoreRules;
+import be.stepire.scoreservice.dto.PointsBreakdown;
 import be.stepire.scoreservice.dto.StreetPoints;
 import org.junit.jupiter.api.Test;
 
@@ -62,6 +63,31 @@ class PointsCalculatorUnitTest {
   void testWeatherBonusMultipliesTheEndResult() {
     // 202 m = 20 punten; volledig x 1,25; eerste keer x 2; regen x 1,5 = 75 punten.
     assertEquals(75, calculator.calculate(202, 202, 1.0, true, 0, 1.5).points());
+  }
+
+  @Test
+  void testBreakdownAddsUpToTheTotal() {
+    // 202 m = 20 basis; volledig +5 = 25; eerste keer +25 = 50; regen +25 = 75.
+    StreetPoints points = calculator.calculate(202, 202, 1.0, true, 0, 1.5);
+
+    assertEquals(new PointsBreakdown(20, 5, 25, 25), points.breakdown());
+    assertEquals(points.points(), points.breakdown().total());
+  }
+
+  @Test
+  void testBreakdownWithoutBonuses() {
+    StreetPoints points = calculator.calculate(95, 500, 0.2, false, 0, 1.0);
+
+    assertEquals(new PointsBreakdown(9, 0, 0, 0), points.breakdown());
+  }
+
+  @Test
+  void testBreakdownRoundsDownLikeTheTotal() {
+    // 13 basis x 1,25 = 16,25 -> 16 (+3); x 1,5 = 24,375 -> 24 (+8).
+    StreetPoints points = calculator.calculate(130, 130, 0.95, false, 0, 1.5);
+
+    assertEquals(new PointsBreakdown(13, 3, 0, 8), points.breakdown());
+    assertEquals(24, points.points());
   }
 
   @Test

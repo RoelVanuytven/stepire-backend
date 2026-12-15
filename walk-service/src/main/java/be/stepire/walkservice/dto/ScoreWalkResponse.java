@@ -9,6 +9,11 @@ import java.util.List;
  * @param distanceMeters afstand die meetelt
  * @param points totaal aantal punten
  * @param streets de straten met punten
+ * @param breakdown opbouw van de punten
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record ScoreWalkResponse(int distanceMeters, int points, List<WalkStreetResponse> streets) {}
+public record ScoreWalkResponse(
+    int distanceMeters,
+    int points,
+    List<WalkStreetResponse> streets,
+    PointsBreakdownResponse breakdown) {}

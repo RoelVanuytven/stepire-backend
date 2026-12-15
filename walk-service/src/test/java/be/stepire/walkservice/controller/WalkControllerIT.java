@@ -61,6 +61,9 @@ class WalkControllerIT extends AbstractIT {
         .andExpect(jsonPath("$.points").value(96))
         .andExpect(jsonPath("$.distanceMeters").value(480))
         .andExpect(jsonPath("$.streets[0].conquered").value(true))
+        .andExpect(jsonPath("$.streets[0].coveragePercent").value(100))
+        .andExpect(jsonPath("$.breakdown.basePoints").value(38))
+        .andExpect(jsonPath("$.breakdown.discoveryPoints").value(49))
         .andExpect(jsonPath("$.track", hasSize(4)))
         .andExpect(jsonPath("$.track[0][0]").value(5.17))
         .andExpect(jsonPath("$.weatherBonus").value("NONE"));

@@ -71,7 +71,12 @@ class InternalScoreControllerIT extends AbstractIT {
         .andExpect(jsonPath("$.streets", hasSize(1)))
         .andExpect(jsonPath("$.streets[0].streetId").value("dorp-kerkstraat"))
         .andExpect(jsonPath("$.streets[0].name").value("Kerkstraat"))
-        .andExpect(jsonPath("$.streets[0].conquered").value(true));
+        .andExpect(jsonPath("$.streets[0].conquered").value(true))
+        .andExpect(jsonPath("$.streets[0].coveragePercent").value(100))
+        .andExpect(jsonPath("$.breakdown.basePoints").value(20))
+        .andExpect(jsonPath("$.breakdown.fullStreetPoints").value(5))
+        .andExpect(jsonPath("$.breakdown.discoveryPoints").value(25))
+        .andExpect(jsonPath("$.breakdown.weatherPoints").value(0));
     assertEquals(A, ownerRepository.findById("dorp-kerkstraat").orElseThrow().getPlayerId());
   }
 
