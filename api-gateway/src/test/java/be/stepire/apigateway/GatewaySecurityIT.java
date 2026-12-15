@@ -36,6 +36,7 @@ class GatewaySecurityIT {
     registry.add("MAP_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
     registry.add("WALK_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
     registry.add("SCORE_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
+    registry.add("WEATHER_SERVICE_BASEURL", () -> "localhost:" + STUB.port());
   }
 
   @BeforeEach
@@ -177,6 +178,24 @@ class GatewaySecurityIT {
         .expectStatus()
         .isUnauthorized();
 
+    assertNull(STUB.lastPath());
+  }
+
+  @Test
+  void testWeatherWithTokenIsForwardedAndWithoutTokenRefused() {
+    String token = TestTokens.create(TestTokens.SECRET, PLAYER_ID, Instant.now().plusSeconds(3600));
+
+    getWithToken("/weather/bonus?lat=51.17&lon=5.17", token).expectStatus().isOk();
+    assertEquals("/api/weather/bonus", STUB.lastPath());
+    assertEquals("lat=51.17&lon=5.17", STUB.lastQuery());
+
+    STUB.reset();
+    webTestClient
+        .get()
+        .uri("/weather/bonus?lat=1&lon=1")
+        .exchange()
+        .expectStatus()
+        .isUnauthorized();
     assertNull(STUB.lastPath());
   }
 

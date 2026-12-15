@@ -22,6 +22,7 @@
 		<module>map-service</module>
 		<module>walk-service</module>
 		<module>score-service</module>
+		<module>weather-service</module>
 	</modules>
 
 	<properties>

@@ -60,6 +60,13 @@ spring:
                 - Path=/rankings/**
               filters:
                 - RewritePath=/rankings/(?<segment>.*), /api/rankings/$\{segment}
+            # /weather/** -> /api/weather/** op de weather-service (weerbonus van nu). Token verplicht.
+            - id: weather-service
+              uri: http://${WEATHER_SERVICE_BASEURL:localhost:8086}
+              predicates:
+                - Path=/weather/**
+              filters:
+                - RewritePath=/weather/(?<segment>.*), /api/weather/$\{segment}
             # /api/internal/** heeft bewust GEEN route: die endpoints zijn enkel voor de services
             # onderling en mogen van buitenaf nooit bereikbaar zijn.
 

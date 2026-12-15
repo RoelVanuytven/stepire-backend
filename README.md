@@ -24,7 +24,7 @@ api-gateway :8083   (enige ingang: controleert het token; later ook rate limitin
     |-- /walks/**     --> walk-service    :8084 --> MongoDB (GPS-sporen)
     |                        `--> score-service :8085 --> MySQL (punten, eigenaars)
     |-- /rankings/**  --> score-service          --> + Redis (rankings als sorted sets)
-    |-- /weather/**   --> weather-service        --> Redis (cache)                    [plakje 5]
+    |-- /weather/**   --> weather-service :8086 --> Redis (cache) <-- LibreWXR, MET Norway (+ reserves)
     `-- /groups/**    --> group-service          --> MySQL  (groepen)                 [plakje 5]
 ```
 
@@ -37,7 +37,7 @@ api-gateway :8083   (enige ingang: controleert het token; later ook rate limitin
 | map-service | 8082 | MySQL | Straten en deelgemeenten van Balen, Mol en Geel | draait |
 | walk-service | 8084 | MongoDB | Wandelingen en GPS-sporen; eigen wandelingen beheren | draait |
 | score-service | 8085 | MySQL + Redis | Punten, eigenaar per straat, rankings (Redis) | draait |
-| weather-service | 8086 | Redis | Weerbonus (LibreWXR, MET Norway + reserves) | gepland |
+| weather-service | 8086 | Redis (cache) | Weerbonus: regen (LibreWXR, reserve OPERA), vrieskou (MET Norway, reserve OpenWeatherMap) | draait |
 | group-service | 8087 | MySQL | Groepen | gepland |
 
 Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
@@ -60,6 +60,7 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 | PUT | `/walks/{walkId}` | ja | Naam en notitie aanpassen |
 | DELETE | `/walks/{walkId}` | ja | Wandeling verwijderen (punten blijven) |
 | GET | `/rankings/{level}/{areaId}?type=empire\|points&q=` | ja | Ranking van een straat, deelgemeente of gemeente (top 100), met titels |
+| GET | `/weather/bonus?lat=&lon=` | ja | Weerbonus van nu (regen of vrieskou: x1,5) |
 
 ### Hoe inloggen werkt
 
@@ -98,6 +99,25 @@ Het volledige API-contract staat in [`openapi.yaml`](openapi.yaml).
 5. **Eigenaar** is wie de meeste punten heeft in de straat; bij een gelijke stand wie er eerst was.
 
 De regels staan in `score-service/src/main/resources/application.yml` (`stepire.score.rules`).
+
+### Hoe de weerbonus werkt
+
+1. Bij `POST /walks` vraagt de walk-service de bonus aan de weather-service (midden van de
+   wandeling, begin en einde). Antwoordt die niet, dan is de bonus `NONE`: de wandeling telt
+   gewoon.
+2. **Regen**: radarbeelden van **LibreWXR** (om de 10 minuten, 2 uur terug). Per beeld één tegel
+   van 256 x 256 pixels; een gekleurde pixel = neerslag. Het regende als minstens de helft van de
+   beelden tijdens de wandeling neerslag toont. Reserve: het Europese radarbeeld van **EUMETNET
+   OPERA** (HDF5-bestand, we lezen één pixel; vanaf 10 dBZ = regen).
+3. **Vrieskou**: temperatuur van **MET Norway** (uurvoorspelling), reserve **OpenWeatherMap**
+   (enkel met een sleutel op de server). Onder 0 °C = vrieskou.
+4. Regen of vrieskou geeft **x1,5** op de punten; hoogstens één bonus, regen gaat voor. Geen bonus
+   bij hitte. Een wandeling die pas na meer dan 2 uur binnenkomt, krijgt (bijna) nooit een bonus:
+   de radarbeelden en de voorspelling zijn dan te oud.
+5. Alles wat de bronnen geven, staat even in Redis (radar 2 min, tegels 3 u, temperatuur 30 min).
+   Nooit Open-Meteo, Buienradar of KMI.
+
+Radardata © LibreWXR (CC-BY-4.0) en EUMETNET OPERA; weerdata © MET Norway (CC-BY-4.0).
 
 ### Hoe rankings werken
 
