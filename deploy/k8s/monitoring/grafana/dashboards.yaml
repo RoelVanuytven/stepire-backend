@@ -1,0 +1,10 @@
+# Grafana laadt bij het starten alle dashboards uit deze map (JSON-bestanden uit een ConfigMap).
+apiVersion: 1
+providers:
+  - name: stepire
+    folder: Stepire
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

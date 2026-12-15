@@ -45,6 +45,37 @@ jobs:
           path: "*/target/*.jar"
           retention-days: 1
 
+  # Kubernetes (deploy/k8s): bouwt de manifesten met kustomize en toetst ze aan het schema van
+  # Kubernetes (kubeconform), controleert de configuratie van Prometheus (promtool) en dat de
+  # Grafana-dashboards overeenkomen met make_dashboards.py.
+  kubernetes:
+    name: Kubernetes manifests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Grafana dashboards are up to date
+        run: |
+          python3 deploy/k8s/monitoring/grafana/make_dashboards.py
+          git diff --exit-code deploy/k8s/monitoring/grafana/dashboards
+
+      - name: Build the manifests with kustomize
+        run: kubectl kustomize deploy/k8s > "$RUNNER_TEMP/stepire.yaml"
+
+      - name: Validate against the Kubernetes schema (kubeconform)
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/kubeconform" -strict -summary "$RUNNER_TEMP/stepire.yaml"
+
+      - name: Check the Prometheus configuration (promtool)
+        run: >
+          docker run --rm -v "$PWD/deploy/k8s/monitoring:/cfg:ro" --entrypoint promtool
+          prom/prometheus:v3.17.0 check config /cfg/prometheus.yml
+
+      - name: Check the server scripts (bash -n)
+        run: for f in deploy/*.sh deploy/k8s/*.sh; do if [ -f "$f" ]; then bash -n "$f"; fi; done
+
   container:
     name: Container ${{ matrix.service }}
     needs: build-test

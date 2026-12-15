@@ -1,0 +1,11 @@
+# Twee namespaces: de app (stepire) en de monitoring (Prometheus en Grafana). Zo staan ze apart
+# en kan je ze apart bekijken: kubectl -n stepire get pods, kubectl -n monitoring get pods.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: stepire
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring

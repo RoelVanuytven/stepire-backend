@@ -1,0 +1,10 @@
+# Grafana krijgt bij het starten vanzelf Prometheus als gegevensbron (provisioning).
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus.monitoring.svc:9090
+    isDefault: true
+    editable: false

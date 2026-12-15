@@ -1,0 +1,121 @@
+# Enige ingang van de app: controleert het token en de snelheidsgrens. Bereikbaar van buiten de
+# cluster via een NodePort (30083); Caddy op de VM stuurt HTTPS-verkeer daarheen.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: stepire
+  labels:
+    app: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      # Geen automatische omgevingsvariabelen per Service (zoals REDIS_PORT=tcp://...): die zouden
+      # botsen met onze eigen variabelen.
+      enableServiceLinks: false
+      containers:
+        - name: api-gateway
+          image: docker.io/roelvanuytven/stepire-api-gateway:latest
+          # Altijd de nieuwste versie ophalen bij een (her)start; update.sh herstart bij een nieuw
+          # image op Docker Hub.
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8083
+            - name: management
+              containerPort: 9083
+          env:
+            - name: AUTH_SERVICE_BASEURL
+              value: "auth-service:8081"
+            - name: MAP_SERVICE_BASEURL
+              value: "map-service:8082"
+            - name: WALK_SERVICE_BASEURL
+              value: "walk-service:8084"
+            - name: SCORE_SERVICE_BASEURL
+              value: "score-service:8085"
+            - name: WEATHER_SERVICE_BASEURL
+              value: "weather-service:8086"
+            - name: GROUP_SERVICE_BASEURL
+              value: "group-service:8087"
+            - name: REDIS_HOST
+              value: "redis"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: stepire-secrets
+                  key: JWT_SECRET
+            - name: CORS_ALLOWED_ORIGINS
+              value: "http://localhost:*,http://127.0.0.1:*"
+            # /actuator/health/liveness en /readiness voor de probes hieronder
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx384m"
+          # Geheugen: vaste grens voor de JVM (-Xmx) plus ruimte voor de rest van de JVM.
+          resources:
+            requests:
+              memory: 512Mi
+              cpu: 50m
+            limits:
+              memory: 704Mi
+          # Een JVM start traag (op 2 ARM-kernen soms 1-2 minuten): tot 5 minuten geduld.
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: management
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 20
+            failureThreshold: 3
+---
+# Van buiten de cluster: NodePort 30083 op de VM. Enkel Caddy (op dezelfde VM) gebruikt die; de
+# firewalls laten van het internet enkel 22, 80 en 443 binnen.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: stepire
+  labels:
+    app: api-gateway
+spec:
+  type: NodePort
+  selector:
+    app: api-gateway
+  ports:
+    - name: http
+      port: 8083
+      targetPort: http
+      nodePort: 30083
+---
+# Beheerpoort (health, /actuator/prometheus): enkel binnen de cluster, voor Prometheus.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway-management
+  namespace: stepire
+  labels:
+    app: api-gateway
+spec:
+  type: ClusterIP
+  selector:
+    app: api-gateway
+  ports:
+    - name: management
+      port: 9083
+      targetPort: management
