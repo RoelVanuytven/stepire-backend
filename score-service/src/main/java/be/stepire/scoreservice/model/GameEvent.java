@@ -40,7 +40,7 @@ public class GameEvent {
   private String playerId;
 
   @Enumerated(EnumType.STRING)
-  @Column(nullable = false, length = 30)
+  @Column(nullable = false, length = 30, columnDefinition = "varchar(30)")
   private GameEventType type;
 
   @Column(name = "street_id", length = 200)
