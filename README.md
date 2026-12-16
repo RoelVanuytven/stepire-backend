@@ -131,6 +131,10 @@ en 2 POST). Alle paden kunnen 429 geven (rate limiting).
    gewone vergelijking op de rechthoeken; er zijn geen speciale geo-functies nodig.
 4. `ownerName` en `ownerColor` vraagt de map-service bij de score-service (wacht hoogstens 2 s;
    anders komen de straten zonder kleur).
+5. **ETag** (sinds 0.18.0, `EtagConfig`): `/map/streets`, `/map/municipalities` en
+   `/map/municipalities/{id}/streets` krijgen een `ETag` (vingerafdruk van het antwoord). De app
+   bewaart elk vak op de gsm en vraagt het opnieuw met `If-None-Match`; is er niets veranderd, dan
+   antwoordt de service `304` zonder inhoud. Met traag internet scheelt dat het meeste.
 
 ### Hoe punten werken
 

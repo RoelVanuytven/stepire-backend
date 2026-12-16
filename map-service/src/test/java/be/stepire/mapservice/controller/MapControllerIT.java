@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -210,5 +211,30 @@ class MapControllerIT extends AbstractIT {
         .perform(get("/api/map/municipalities/onbekend/streets"))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("MUNICIPALITY_NOT_FOUND"));
+  }
+
+  @Test
+  void testStreetsHaveAnEtagAndAnswer304WhenNothingChanged() throws Exception {
+    loadTestgem();
+    String etag =
+        mockMvc
+            .perform(get("/api/map/streets").param("bbox", "5.01,51.14,5.05,51.17"))
+            .andExpect(status().isOk())
+            .andExpect(header().exists("ETag"))
+            .andReturn()
+            .getResponse()
+            .getHeader("ETag");
+
+    mockMvc
+        .perform(
+            get("/api/map/streets")
+                .param("bbox", "5.01,51.14,5.05,51.17")
+                .header("If-None-Match", etag))
+        .andExpect(status().isNotModified())
+        .andExpect(header().exists("X-Map-Complete"));
+    mockMvc
+        .perform(get("/api/map/municipalities").header("If-None-Match", "\"oud\""))
+        .andExpect(status().isOk())
+        .andExpect(header().exists("ETag"));
   }
 }
