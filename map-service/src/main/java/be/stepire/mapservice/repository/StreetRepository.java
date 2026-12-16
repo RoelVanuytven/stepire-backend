@@ -20,8 +20,13 @@ public interface StreetRepository extends JpaRepository<Street, Long> {
   double MAX_STREET_SPAN_DEGREES = 0.5;
 
   /**
-   * Alle straten waarvan de rechthoek het gevraagde gebied raakt, met hun deelgemeente (in één
-   * query, zodat de sleutel van de gemeente zonder extra vragen beschikbaar is).
+   * Alle straten waarvan de rechthoek het gevraagde gebied raakt, met hun deelgemeente, op naam.
+   *
+   * <p>In twee stappen: eerst de sleutels via de index {@code idx_street_bounds} ({@link
+   * #findIdsInBounds}), daarna de straten zelf met hun deelgemeente ({@link #findWithDistrict}).
+   * Met heel België (±175.000 straten) koos MySQL voor één gewone vraag zelf een volledige scan van
+   * de tabel (1,4 tot 4,5 s per vak); met de index en enkel de sleutels blijft het enkele
+   * milliseconden.
    *
    * @param minLon westelijke rand van het gebied
    * @param minLat zuidelijke rand
@@ -30,31 +35,45 @@ public interface StreetRepository extends JpaRepository<Street, Long> {
    * @return de straten, op naam
    */
   default List<Street> findInBounds(double minLon, double minLat, double maxLon, double maxLat) {
-    return findInBoundsFrom(minLon - MAX_STREET_SPAN_DEGREES, minLon, minLat, maxLon, maxLat);
+    List<Long> ids =
+        findIdsInBounds(minLon - MAX_STREET_SPAN_DEGREES, minLon, minLat, maxLon, maxLat);
+    return ids.isEmpty() ? List.of() : findWithDistrict(ids);
   }
 
   /**
-   * Zelfde als {@link #findInBounds}, met een ondergrens op {@code minLon} zodat MySQL de index
-   * {@code idx_street_bounds} maar over een smalle strook hoeft te lezen (heel België = ±200.000
-   * straten).
+   * De sleutels van de straten in een gebied, verplicht via de index {@code idx_street_bounds}: de
+   * ondergrens op {@code min_lon} houdt de strook smal en de andere drie kolommen staan in dezelfde
+   * index, zodat MySQL enkel de rijen leest die echt in het gebied liggen.
    *
-   * @param lowestMinLon kleinste {@code minLon} die een straat in het gebied kan hebben
+   * @param lowestMinLon kleinste {@code min_lon} die een straat in het gebied kan hebben
    * @param minLon westelijke rand
    * @param minLat zuidelijke rand
    * @param maxLon oostelijke rand
    * @param maxLat noordelijke rand
-   * @return de straten, op naam
+   * @return de sleutels ({@code id})
    */
   @Query(
-      "select s from Street s join fetch s.district"
-          + " where s.minLon >= :lowestMinLon and s.minLon <= :maxLon and s.maxLon >= :minLon"
-          + " and s.minLat <= :maxLat and s.maxLat >= :minLat order by s.name, s.streetId")
-  List<Street> findInBoundsFrom(
+      value =
+          "select s.id from street s force index (idx_street_bounds)"
+              + " where s.min_lon >= :lowestMinLon and s.min_lon <= :maxLon"
+              + " and s.max_lon >= :minLon and s.min_lat <= :maxLat and s.max_lat >= :minLat",
+      nativeQuery = true)
+  List<Long> findIdsInBounds(
       @Param("lowestMinLon") double lowestMinLon,
       @Param("minLon") double minLon,
       @Param("minLat") double minLat,
       @Param("maxLon") double maxLon,
       @Param("maxLat") double maxLat);
+
+  /**
+   * Straten op sleutel, met hun deelgemeente (in één vraag), op naam.
+   *
+   * @param ids sleutels ({@code id})
+   * @return de straten, op naam
+   */
+  @Query(
+      "select s from Street s join fetch s.district where s.id in :ids order by s.name, s.streetId")
+  List<Street> findWithDistrict(@Param("ids") Collection<Long> ids);
 
   /**
    * Alle straten van één gemeente (voor offline gebruik in de app).
