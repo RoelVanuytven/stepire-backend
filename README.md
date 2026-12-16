@@ -112,10 +112,19 @@ en 2 POST). Alle paden kunnen 429 geven (rate limiting).
 
 ### Hoe de kaart werkt
 
-1. Bij haar eerste start vraagt de map-service per gemeente één keer alles op bij **Overpass**
-   (de zoekdienst van OpenStreetMap): de gemeentegrens, de deelgemeenten en alle wegen met een
-   naam. Ze probeert drie servers na elkaar en controleert elk antwoord. Lukt het niet, dan volgt
-   elke 10 minuten een nieuwe poging; wat al ingeladen is, blijft staan.
+1. Bij de start haalt de map-service bij **Overpass** (de zoekdienst van OpenStreetMap) de lijst
+   van **alle Belgische gemeenten** op (NIS-code, naam, kader). Daarna laadt een wachtrij ze één
+   voor één in, om de 15 s één gemeente: de gemeentegrens, de deelgemeenten en alle wegen met een
+   naam. Eerst Balen, Mol en Geel, dan de rest in ringen eromheen; waar iemand speelt, gaat voor.
+   Elke vraag begint bij de volgende van de drie servers en elk antwoord wordt gecontroleerd. Een
+   mislukte gemeente wacht 10 min, dan 20, 40 … tot 6 uur; de rij gaat intussen verder en gaat na
+   een herstart verder waar ze was. Wat ingeladen is, blijft staan.
+   - **Grensregel**: een weg hoort enkel bij de gemeente waar zijn midden ligt (5 m speling voor
+     wegen óp de grens); de tabel `street_way` (OSM-id als sleutel) laat elke weg maar in één
+     gemeente toe.
+   - **Kaart nog niet volledig**: `GET /map/streets` geeft de header `X-Map-Complete: false` als er
+     in het gebied nog een gemeente wacht. Die gaat dan vooraan; de score-service rekent daar nog
+     niet (`MAP_NOT_READY`) en de wandeling blijft PENDING tot de kaart er is.
 2. Stukken weg met dezelfde naam binnen één deelgemeente worden **één straat**, met een vaste
    sleutel (`balen-olmen-kerkstraat`), haar lengte en de rechthoek eromheen.
 3. De app vraagt de straten op per vak van ongeveer 1 km (`bbox`). De map-service zoekt met een
@@ -329,7 +338,9 @@ Alle variabelen staan met uitleg in [`.env.example`](.env.example). Geheimen kom
 | `SCORE_SERVICE_BASEURL` | walk-, map-, auth-service | localhost:8085 | Adres van de score-service |
 | `MONGO_URI` | walk-service | mongodb://localhost:27017/stepire_walks | Verbinding met MongoDB |
 | `MAP_LOAD_ON_STARTUP` | map-service | true | Straten inladen via Overpass bij de start (zet op false zonder internet) |
-| `OVERPASS_SERVERS` | map-service | 3 publieke servers | Overpass-servers, gescheiden door komma's, in volgorde van proberen |
+| `MAP_CATALOG_ENABLED` | map-service | true | De lijst van alle Belgische gemeenten ophalen en ze één voor één inladen (false = enkel Balen, Mol en Geel) |
+| `WALK_COMPACT_ENABLED` | walk-service | true | Oudere gescoorde wandelingen inkorten (elke 6 uur); nieuwe worden altijd meteen na het scoren ingekort |
+| `OVERPASS_SERVERS` | map-service | 3 publieke servers | Overpass-servers, gescheiden door komma's; elke vraag begint bij de volgende |
 | `REDIS_HOST`, `REDIS_PORT` | api-gateway, score-, weather-service | localhost, 6379 | Redis (snelheidsgrenzen, rankings, weercache) |
 | `WEATHER_SERVICE_BASEURL` | api-gateway, walk-service | localhost:8086 | Adres van de weather-service |
 | `GROUP_SERVICE_BASEURL` | api-gateway, auth-, walk-service | localhost:8087 | Adres van de group-service |

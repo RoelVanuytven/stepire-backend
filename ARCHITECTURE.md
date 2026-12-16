@@ -25,7 +25,7 @@ flowchart LR
   walk --> mongo[(MongoDB)]
   score --> redis
   weather --> redis
-  map -. eenmalig + etymologie elke dag .-> overpass[Overpass / OpenStreetMap]
+  map -. heel België via een wachtrij + etymologie per gemeente .-> overpass[Overpass / OpenStreetMap]
   map -. straatverhalen .-> wiki[Wikidata, Wikipedia]
   weather -.-> bronnen[LibreWXR, OPERA, MET Norway, OpenWeatherMap]
   score -. push .-> fcm[Firebase Cloud Messaging]
@@ -42,8 +42,8 @@ met databank-id's.
 | Service | Opslag | Bezit |
 |---------|--------|-------|
 | auth-service | MySQL `stepire_auth` | spelers (naam, e-mail, BCrypt-hash, kleur), meldingen van spelersnamen |
-| map-service | MySQL `stepire_map` | gemeenten, deelgemeenten, straten (uit Overpass), straatverhalen en hun dagen (Wikidata/Wikipedia), voorstellen |
-| walk-service | MongoDB `stepire_walks` | wandelingen met GPS-punten (2dsphere) |
+| map-service | MySQL `stepire_map` | alle Belgische gemeenten (met de stand van de wachtrij), deelgemeenten, straten (uit Overpass), `street_way` (welke OSM-weg bij welke gemeente), straatverhalen en hun dagen (Wikidata/Wikipedia), voorstellen |
+| walk-service | MongoDB `stepire_walks` | wandelingen: ruwe GPS-punten tot het scoren, daarna enkel het ingekorte spoor (Douglas-Peucker, 3 m; 2dsphere) |
 | score-service | MySQL `stepire_score` + Redis | punten per straat, eigenaars, dagstand, schild, meldingen, schatkist, badges; rankings in Redis |
 | weather-service | Redis (cache) | niets blijvends; antwoorden van de weerbronnen even bewaard |
 | group-service | MySQL `stepire_group` | groepen, leden, groepswandelingen, aanwezigheid |
@@ -95,6 +95,8 @@ komt zonder kleuren.
 | Redis voor rankings, cache en rate limiting | gesorteerde sets en tellers zonder extra databank |
 | Contract eerst (`openapi.yaml`) | app en backend bouwen tegen hetzelfde contract (mock-server) |
 | Gratis hosting (Oracle Always Free + sslip.io) | schoolproject, mag niets kosten |
+| Heel België vooraf inladen, gemeente per gemeente | niemand valt op een lege kaart; de gratis Overpass-servers krijgen één vraag tegelijk (0.17.0) |
+| Ruwe GPS-punten enkel tot het scoren | het resultaat staat in de wandeling; het ingekorte spoor volstaat voor de kaart (±110 kB → ±3 kB per uur) |
 
 ## Tests
 
