@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.17.0
+  version: 0.18.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -133,15 +133,21 @@ paths:
         Sinds 0.17.0 alle Belgische gemeenten. Wie nog in de wachtrij staat om ingeladen te
         worden, heeft `loaded: false`, geen deelgemeenten en lengte 0. De map-service laadt de
         gemeenten één voor één in (het thuisgebied eerst, waar gespeeld wordt voorrang); vlak na de
-        eerste start kan de lijst nog onvolledig zijn.
+        eerste start kan de lijst nog onvolledig zijn. Sinds 0.18.0 met ETag (304 als er niets
+        veranderde).
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: Gemeenten, op naam
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/MunicipalityResponse" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "401":
           description: Geen of ongeldig token (UNAUTHORIZED)
           content:
@@ -157,9 +163,12 @@ paths:
         dit op de gsm, zodat de kaart en het opnemen ook zonder netwerk werken.
       parameters:
         - { name: municipalityId, in: path, required: true, schema: { type: string, example: balen } }
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: Straten van de gemeente, op naam
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
           content:
             application/json:
               schema:
@@ -170,6 +179,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "304": { $ref: "#/components/responses/NotModified" }
         "404":
           description: Gemeente niet ingeladen (MUNICIPALITY_NOT_FOUND)
           content:
@@ -183,13 +193,16 @@ paths:
       description: >
         Alle straten waarvan de rechthoek het gevraagde gebied raakt, op naam. Het gebied mag
         hoogstens 0,10 graden breed en 0,065 graden hoog zijn (ongeveer 7 op 7 km); de app vraagt
-        de kaart op in vakken van ongeveer 1 km.
+        de kaart op in vakken van ongeveer 1 km. Sinds 0.18.0 met ETag: de app bewaart elk vak en
+        vraagt het opnieuw met If-None-Match; zijn de straten en hun eigenaars niet veranderd, dan
+        volgt 304 zonder inhoud (met de header X-Map-Complete).
       parameters:
         - name: bbox
           in: query
           required: true
           description: minLon,minLat,maxLon,maxLat
           schema: { type: string, example: "5.10,51.15,5.12,51.16" }
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: Straten
@@ -199,11 +212,19 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/StreetResponse" }
           headers:
+            ETag: { $ref: "#/components/headers/ETag" }
             X-Map-Complete:
               description: >
                 Sinds 0.17.0. `false` als er in het gebied nog een gemeente in de wachtrij staat
                 (haar straten ontbreken nog); die gemeente gaat dan vooraan in de rij. Een wandeling
                 daar wordt pas gescoord als de kaart er is (status PENDING).
+              schema: { type: boolean, example: true }
+        "304":
+          description: Niets veranderd sinds de ETag (sinds 0.18.0); geen inhoud
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            X-Map-Complete:
+              description: Zoals bij 200
               schema: { type: boolean, example: true }
         "400":
           description: >
@@ -985,7 +1006,28 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  parameters:
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: >
+        Sinds 0.18.0. De ETag van het vorige antwoord. Is er niets veranderd, dan volgt 304 zonder
+        inhoud en gebruikt de app wat ze bewaard had.
+      schema: { type: string, example: '"0a1b2c3d4e5f"' }
+  headers:
+    ETag:
+      description: >
+        Sinds 0.18.0. Vingerafdruk van de inhoud (straten met hun eigenaars, of de lijst gemeenten).
+        Achter Caddy met gzip eindigt hij op "-gzip"; stuur hem ongewijzigd terug.
+      schema: { type: string }
   responses:
+    NotModified:
+      description: >
+        Niets veranderd sinds de ETag in If-None-Match (sinds 0.18.0): geen inhoud, de app gebruikt
+        wat ze bewaard had.
+      headers:
+        ETag: { $ref: "#/components/headers/ETag" }
     Error:
       description: Fout in de vaste vorm
       content:
