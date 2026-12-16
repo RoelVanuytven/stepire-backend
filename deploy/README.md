@@ -14,6 +14,7 @@ heeft, staat in deze map.
 | `Caddyfile` | HTTPS en doorsturen naar de gateway (Compose) |
 | `k8s/` | Kubernetes-manifesten (zie [`k8s/README.md`](k8s/README.md)), `switch-to-k3s.sh`, `grafana-password.sh`, `Caddyfile` voor k3s |
 | `smoke-test.py` | Rooktest op de server, zonder account (Compose en k3s) |
+| `map-speed.py` | Meet hoe snel de map-service een kaartscherm vult (25 vakken, ETag/304; k3s) |
 | `demo-data.py` | Demodata voor de uitlegvideo en de demo (nep-spelers, wandelingen, groepen) |
 | `story-suggestions.py` | Voorstellen voor straatverhalen bekijken en goed- of afkeuren (beheerder) |
 | `k8s/firebase-secret.sh` | Sleutelbestand van Firebase op de server zetten (pushmeldingen aan) |
