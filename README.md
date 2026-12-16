@@ -128,7 +128,10 @@ en 2 POST). Alle paden kunnen 429 geven (rate limiting).
 2. Stukken weg met dezelfde naam binnen één deelgemeente worden **één straat**, met een vaste
    sleutel (`balen-olmen-kerkstraat`), haar lengte en de rechthoek eromheen.
 3. De app vraagt de straten op per vak van ongeveer 1 km (`bbox`). De map-service zoekt met een
-   gewone vergelijking op de rechthoeken; er zijn geen speciale geo-functies nodig.
+   gewone vergelijking op de rechthoeken; er zijn geen speciale geo-functies nodig. Dat gebeurt in
+   twee stappen: eerst enkel de sleutels via de index `idx_street_bounds` (`FORCE INDEX`), dan de
+   straten zelf. Met heel België (±175.000 straten) koos MySQL anders een volledige scan: 1,4 tot
+   4,5 s per vak in plaats van ±0,3 s (gemeten met `deploy/map-speed.py`, 16 december).
 4. `ownerName` en `ownerColor` vraagt de map-service bij de score-service (wacht hoogstens 2 s;
    anders komen de straten zonder kleur).
 5. **ETag** (sinds 0.18.0, `EtagConfig`): `/map/streets`, `/map/municipalities` en
