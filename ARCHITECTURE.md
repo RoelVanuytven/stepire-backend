@@ -97,6 +97,7 @@ komt zonder kleuren.
 | Gratis hosting (Oracle Always Free + sslip.io) | schoolproject, mag niets kosten |
 | Heel België vooraf inladen, gemeente per gemeente | niemand valt op een lege kaart; de gratis Overpass-servers krijgen één vraag tegelijk (0.17.0) |
 | Ruwe GPS-punten enkel tot het scoren | het resultaat staat in de wandeling; het ingekorte spoor volstaat voor de kaart (±110 kB → ±3 kB per uur) |
+| ETag op straten en gemeenten (0.18.0) | de app bewaart elk vak op de gsm en vraagt enkel of er iets veranderd is: 304 zonder inhoud, ook met traag internet snel |
 
 ## Tests
 
@@ -106,4 +107,5 @@ komt zonder kleuren.
 | Integratietests (`*IT`, Testcontainers) | elke service met echte MySQL/MongoDB/Redis | `make verify` (CI) |
 | End-to-end | [`e2e/e2e_test.py`](e2e/README.md), hele stack via de gateway | job *End-to-end* in de CI |
 | Rooktest online | [`deploy/smoke-test.py`](deploy/smoke-test.py) op de server | met de hand |
+| Kaartsnelheid online | [`deploy/map-speed.py`](deploy/map-speed.py) op de server | met de hand |
 | Testdekking | JaCoCo, `target/site/jacoco/` per service | `make verify` |
