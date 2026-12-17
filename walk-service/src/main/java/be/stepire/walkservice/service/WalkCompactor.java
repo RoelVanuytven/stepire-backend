@@ -61,10 +61,12 @@ public class WalkCompactor {
       return false;
     }
     List<GpsPointValue> raw = walk.getPoints();
+    // Punten in de privacyzone telden mee voor de punten, maar komen niet in het spoor.
+    List<GpsPointValue> visible = raw.stream().filter(point -> !point.hidden()).toList();
     List<GpsPointValue> accurate =
-        raw.stream().filter(point -> point.accuracyMeters() <= maxAccuracyMeters).toList();
+        visible.stream().filter(point -> point.accuracyMeters() <= maxAccuracyMeters).toList();
     List<GpsPointValue> kept =
-        simplifier.simplify(accurate.size() >= 2 ? accurate : raw, toleranceMeters);
+        simplifier.simplify(accurate.size() >= 2 ? accurate : visible, toleranceMeters);
     walk.setTrack(trackBuilder.build(kept));
     walk.setRawPointCount(raw.size());
     walk.setPoints(null);

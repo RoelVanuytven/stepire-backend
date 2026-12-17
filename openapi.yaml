@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.18.0
+  version: 0.19.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -1308,6 +1308,13 @@ components:
         lon: { type: number, format: double, minimum: -180, maximum: 180 }
         time: { type: string, format: date-time }
         accuracyMeters: { type: number, format: double, minimum: 0, example: 8.5 }
+        hidden:
+          type: boolean
+          default: false
+          description: >-
+            Sinds 0.19.0. true = het punt ligt in de privacyzone van de speler. Het telt mee voor
+            afstand en punten, maar komt nooit in het bewaarde spoor (`track`) en wordt met de
+            andere ruwe punten gewist zodra de wandeling gescoord is.
     WalkRequest:
       type: object
       required: [startedAt, endedAt, points]

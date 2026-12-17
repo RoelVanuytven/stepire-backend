@@ -49,7 +49,9 @@ public class WalkMapper {
    */
   public List<GpsPointValue> toValues(List<GpsPointRequest> points) {
     return points.stream()
-        .map(p -> new GpsPointValue(p.lat(), p.lon(), p.time(), p.accuracyMeters()))
+        .map(p ->
+            new GpsPointValue(
+                p.lat(), p.lon(), p.time(), p.accuracyMeters(), Boolean.TRUE.equals(p.hidden())))
         .toList();
   }
 

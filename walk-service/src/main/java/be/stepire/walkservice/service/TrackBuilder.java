@@ -13,6 +13,9 @@ import org.springframework.stereotype.Component;
  * <p>MongoDB weigert een lijn met twee keer na elkaar hetzelfde punt (een gsm die stilstaat geeft
  * dat vaak). Die dubbele punten laten we weg. Blijft er minder dan twee verschillende punten over,
  * dan is er geen lijn: dan geven we null terug.
+ *
+ * <p>Punten in de privacyzone van de speler ({@code hidden}) komen nooit in de lijn: ze tellen mee
+ * voor afstand en punten, maar niemand ziet waar ze liggen.
  */
 @Component
 public class TrackBuilder {
@@ -26,6 +29,9 @@ public class TrackBuilder {
   public GeoJsonLineString build(List<GpsPointValue> points) {
     List<Point> line = new ArrayList<>();
     for (GpsPointValue gps : points) {
+      if (gps.hidden()) {
+        continue;
+      }
       Point point = new Point(gps.lon(), gps.lat());
       if (line.isEmpty() || !line.getLast().equals(point)) {
         line.add(point);
