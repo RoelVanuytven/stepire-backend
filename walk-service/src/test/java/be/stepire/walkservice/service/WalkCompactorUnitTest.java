@@ -51,6 +51,37 @@ class WalkCompactorUnitTest {
   }
 
   @Test
+  void testPointsInPrivacyZoneNeverReachTheTrack() {
+    List<GpsPointValue> points = straightLine(50);
+    for (int i = 0; i < 20; i++) {
+      GpsPointValue p = points.get(i);
+      points.set(i, new GpsPointValue(p.lat(), p.lon(), p.time(), p.accuracyMeters(), true));
+    }
+    GpsPointValue firstVisible = points.get(20);
+
+    Walk walk = walk(WalkStatus.SCORED, points);
+    compactor.compact(walk);
+
+    assertEquals(50, walk.getRawPointCount());
+    assertEquals(firstVisible.lat(), walk.getTrack().getCoordinates().getFirst().getY(), 1e-9);
+    assertEquals(firstVisible.lon(), walk.getTrack().getCoordinates().getFirst().getX(), 1e-9);
+  }
+
+  @Test
+  void testWalkFullyInPrivacyZoneHasNoTrack() {
+    List<GpsPointValue> points =
+        straightLine(10).stream()
+            .map(p -> new GpsPointValue(p.lat(), p.lon(), p.time(), p.accuracyMeters(), true))
+            .toList();
+
+    Walk walk = walk(WalkStatus.SCORED, new java.util.ArrayList<>(points));
+    compactor.compact(walk);
+
+    assertNull(walk.getTrack());
+    assertNull(walk.getPoints());
+  }
+
+  @Test
   void testAlreadyCompactedWalkIsLeftAlone() {
     Walk walk = walk(WalkStatus.SCORED, null);
 
