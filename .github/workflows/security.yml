@@ -24,7 +24,7 @@ jobs:
       # Zoekt wachtwoorden, tokens en sleutels in de code en in de geschiedenis.
       # Vaste testwaarden staan in .gitleaks.toml.
       - name: Gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
