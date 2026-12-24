@@ -11,6 +11,7 @@ import be.stepire.walkservice.model.Walk;
 import be.stepire.walkservice.repository.WalkRepository;
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
@@ -38,12 +39,21 @@ public class WalkService {
   /**
    * Bewaart een nieuwe wandeling en laat de punten berekenen.
    *
+   * <p>Stuurt de app dezelfde wandeling een tweede keer (zelfde speler en zelfde begin, bv. omdat
+   * het eerste antwoord niet meer aankwam), dan komt de al bewaarde wandeling terug: zo staat ze
+   * nooit dubbel in de lijst en tellen haar punten maar één keer.
+   *
    * @param playerId de speler (uit de header van de gateway)
    * @param request de wandeling
    * @return de bewaarde wandeling, met spoor
    */
   public WalkResponse create(String playerId, WalkRequest request) {
     walkValidator.validate(request.startedAt(), request.endedAt());
+    Optional<Walk> existing =
+        walkRepository.findFirstByPlayerIdAndStartedAt(playerId, request.startedAt());
+    if (existing.isPresent()) {
+      return walkMapper.toResponse(existing.get(), true);
+    }
     List<GpsPointValue> points = walkMapper.toValues(request.points());
     Walk walk =
         Walk.builder()

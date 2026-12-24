@@ -117,10 +117,14 @@ def test_profile(token):
 
 
 def test_walks(token):
-    status, walk = call("POST", "/walks", token, walk_body())
+    sent = walk_body()
+    status, walk = call("POST", "/walks", token, sent)
     if not check("wandeling bewaren (201)", status == 201 and walk and walk.get("walkId"), status):
         return
     walk_id = walk["walkId"]
+    # Sinds 0.20.0: dezelfde wandeling opnieuw sturen geeft de bewaarde terug, geen tweede.
+    status, again = call("POST", "/walks", token, sent)
+    check("zelfde wandeling opnieuw = dezelfde (geen dubbele)", status == 201 and again and again.get("walkId") == walk_id, status)
     check("wandeling heeft een status", walk["status"] in ("SCORED", "PENDING"), walk.get("status"))
     status, body = call("GET", "/walks?q=E2E&sort=date", token)
     check("wandeling gevonden met zoeken", status == 200 and any(w["walkId"] == walk_id for w in body), status)

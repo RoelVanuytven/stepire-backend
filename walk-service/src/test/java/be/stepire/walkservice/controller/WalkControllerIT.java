@@ -104,7 +104,7 @@ class WalkControllerIT extends AbstractIT {
   void testListSearchesSortsAndShowsOnlyOwnWalks() throws Exception {
     when(scoreClient.score(any())).thenReturn(TestWalks.scored());
     create(PLAYER_A, TestWalks.walk("Ochtendronde", 3));
-    create(PLAYER_A, TestWalks.walk("Avondwandeling", 3));
+    create(PLAYER_A, TestWalks.walk("Avondwandeling", 3, TestWalks.START.plusSeconds(3600)));
     create(PLAYER_B, TestWalks.walk("Avond van B", 3));
 
     mockMvc
@@ -215,7 +215,7 @@ class WalkControllerIT extends AbstractIT {
   void testInternalDeleteRemovesAllWalksOfOnePlayer() throws Exception {
     when(scoreClient.score(any())).thenReturn(TestWalks.scored());
     create(PLAYER_A, TestWalks.walk(null, 3));
-    create(PLAYER_A, TestWalks.walk(null, 3));
+    create(PLAYER_A, TestWalks.walk(null, 3, TestWalks.START.plusSeconds(3600)));
     create(PLAYER_B, TestWalks.walk(null, 3));
 
     mockMvc
