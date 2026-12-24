@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Stepire API
-  version: 0.19.0
+  version: 0.20.0
   description: >
     Contract van de Stepire-backend zoals de Flutter-app die ziet: alle paden lopen via de
     API-gateway. Dit bestand is de afspraak tussen app en backend en voedt ook de mock-server.
@@ -376,6 +376,9 @@ paths:
       description: >
         Bewaart de wandeling en laat de score-service de punten berekenen. Lukt dat niet meteen,
         dan is de wandeling toch bewaard met `status: PENDING`; de punten volgen later vanzelf.
+        Sinds 0.20.0: dezelfde wandeling twee keer sturen (zelfde speler en zelfde `startedAt`, bv.
+        als de app het antwoord niet meer kreeg en opnieuw probeert) maakt geen tweede wandeling:
+        de server geeft de al bewaarde wandeling terug en telt niets dubbel.
       requestBody:
         required: true
         content:

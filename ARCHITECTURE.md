@@ -99,6 +99,7 @@ komt zonder kleuren.
 | Ruwe GPS-punten enkel tot het scoren | het resultaat staat in de wandeling; het ingekorte spoor volstaat voor de kaart (±110 kB → ±3 kB per uur) |
 | ETag op straten en gemeenten (0.18.0) | de app bewaart elk vak op de gsm en vraagt enkel of er iets veranderd is: 304 zonder inhoud, ook met traag internet snel |
 | Privacyzone telt mee (0.19.0) | de app stuurt ook de GPS-punten rond je huis door, gemerkt met `hidden`: ze tellen voor afstand en punten, maar komen nooit in het bewaarde spoor (`TrackBuilder`, `WalkCompactor`) en verdwijnen met de ruwe punten na het scoren |
+| Geen dubbele wandeling (0.20.0) | krijgt de app het antwoord op `POST /walks` niet meer (traag net), dan stuurt ze de wandeling later opnieuw; de walk-service herkent ze aan speler + `startedAt` en geeft de al bewaarde wandeling terug, zodat ze niet twee keer in de lijst staat of twee keer scoort |
 | Straten zoeken via de index, in twee stappen | met heel België koos MySQL zelf een volledige scan; `FORCE INDEX` op enkel de sleutels: kaartscherm 8,4 s → 0,8 s |
 
 ## Tests

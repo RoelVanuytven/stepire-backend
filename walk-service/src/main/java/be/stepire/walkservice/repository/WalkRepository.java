@@ -2,6 +2,7 @@ package be.stepire.walkservice.repository;
 
 import be.stepire.walkservice.model.Walk;
 import be.stepire.walkservice.model.WalkStatus;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Sort;
@@ -18,6 +19,16 @@ public interface WalkRepository extends MongoRepository<Walk, String> {
    * @return de wandeling, of leeg als ze niet bestaat of van iemand anders is
    */
   Optional<Walk> findByWalkIdAndPlayerId(String walkId, String playerId);
+
+  /**
+   * De wandeling van een speler die op dat moment begon, om dezelfde wandeling geen twee keer te
+   * bewaren (sinds 0.20.0).
+   *
+   * @param playerId de speler
+   * @param startedAt het begin van de wandeling
+   * @return de al bewaarde wandeling, of leeg
+   */
+  Optional<Walk> findFirstByPlayerIdAndStartedAt(String playerId, Instant startedAt);
 
   /**
    * Alle wandelingen van een speler.

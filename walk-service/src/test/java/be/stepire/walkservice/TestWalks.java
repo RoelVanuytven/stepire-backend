@@ -30,11 +30,24 @@ public final class TestWalks {
    * @return het verzoek
    */
   public static WalkRequest walk(String name, int count) {
+    return walk(name, count, START);
+  }
+
+  /**
+   * Zoals {@link #walk(String, int)}, maar met een eigen begin: twee wandelingen van dezelfde
+   * speler met hetzelfde begin zijn voor de server één wandeling (sinds 0.20.0).
+   *
+   * @param name naam, of null
+   * @param count aantal punten
+   * @param start begin van de wandeling
+   * @return het verzoek
+   */
+  public static WalkRequest walk(String name, int count, Instant start) {
     List<GpsPointRequest> points = new ArrayList<>();
     for (int i = 0; i < count; i++) {
-      points.add(new GpsPointRequest(51.17, 5.17 + i * 0.00017, START.plusSeconds(10L * i), 6));
+      points.add(new GpsPointRequest(51.17, 5.17 + i * 0.00017, start.plusSeconds(10L * i), 6));
     }
-    return new WalkRequest(name, START, START.plusSeconds(10L * count), points);
+    return new WalkRequest(name, start, start.plusSeconds(10L * count), points);
   }
 
   /**
