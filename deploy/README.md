@@ -16,6 +16,7 @@ heeft, staat in deze map.
 | `smoke-test.py` | Rooktest op de server, zonder account (Compose en k3s) |
 | `map-speed.py` | Meet hoe snel de map-service een kaartscherm vult (25 vakken, ETag/304; k3s) |
 | `demo-data.py` | Demodata voor de uitlegvideo en de demo (nep-spelers, wandelingen, groepen) |
+| `demo-cleanup.py` | Alle dummydata weg en de punten van een speler opnieuw uit zijn echte wandelingen; toont enkel, wist pas met `--apply` |
 | `story-suggestions.py` | Voorstellen voor straatverhalen bekijken en goed- of afkeuren (beheerder) |
 | `k8s/firebase-secret.sh` | Sleutelbestand van Firebase op de server zetten (pushmeldingen aan) |
 
